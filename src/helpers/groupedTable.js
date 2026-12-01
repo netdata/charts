@@ -1,0 +1,118 @@
+import groupBy from "lodash/groupBy"
+import mapValues from "lodash/mapValues"
+import { getGroupLabelDisplay, isDisplayValue } from "./groupLabelDisplay"
+
+const splitParts = (id, groups, labels, index) => {
+  const parts = id.split(",")
+  if (parts.length === groups.length) return parts
+
+  let offset = 0
+  const result = []
+  for (const group of groups) {
+    const values = group.startsWith("label:") && labels?.[group.slice(6)]?.[index]
+    const end = id.indexOf(",", offset)
+    const value =
+      Array.isArray(values) && values.length === 1
+        ? values[0]
+        : id.slice(offset, end < 0 ? undefined : end)
+    if (!id.startsWith(value, offset)) return null
+    result.push(value)
+    offset += value.length
+    if (offset < id.length && id[offset] !== ",") return null
+    offset++
+  }
+  return offset === id.length + 1 ? result : null
+}
+
+const resolveNames = entries => {
+  const byName = groupBy([...entries.values()], entry => entry.alias || entry.raw)
+  const reserved = new Set(Object.keys(byName))
+
+  for (const raw of [...entries.keys()].sort()) {
+    const entry = entries.get(raw)
+    const name = entry.alias || raw
+    if (name === raw || byName[name].length === 1) {
+      entry.name = name
+      continue
+    }
+
+    const qualified = `${name} (${raw})`
+    let candidate = qualified
+    let suffix = 2
+    while (reserved.has(candidate)) candidate = `${qualified} #${suffix++}`
+    reserved.add(candidate)
+    entry.name = candidate
+  }
+}
+
+export const makeGroupedTable = (view, display) => {
+  const groups = view?.grouped || []
+  const preferred = groups.flatMap((group, index) =>
+    group.startsWith("label:") && display?.[group.slice(6)]?.length ? [index] : []
+  )
+  if (!preferred.length) return null
+
+  const byId = new Map()
+  const scopes = new Map()
+  const nodeIndex = groups.indexOf("node")
+  const contextIndex = groups.indexOf("context")
+
+  view.ids?.forEach((id, index) => {
+    if (id === "OTHERS") return
+    const parts = splitParts(id, groups, view.labels, index)
+    if (!parts) return
+    const node = parts[nodeIndex] || ""
+    const names = new Map()
+
+    preferred.forEach(part => {
+      const scope = JSON.stringify([node, part])
+      if (!scopes.has(scope)) scopes.set(scope, new Map())
+      const entries = scopes.get(scope)
+      const raw = parts[part]
+      if (!entries.has(raw)) entries.set(raw, { raw })
+      const entry = entries.get(raw)
+      const alias = getGroupLabelDisplay(display, view, index, part)
+      if (alias && (!entry.alias || alias < entry.alias)) entry.alias = alias
+      names.set(part, entry)
+    })
+
+    byId.set(id, { parts, names, node })
+  })
+  scopes.forEach(resolveNames)
+
+  const columnGroups = (ids, columns) => {
+    if (!columns.length) return ids
+    const [column, ...remaining] = columns
+    const part = groups.indexOf(column)
+    const grouped = groupBy(ids, id => byId.get(id)?.parts[part] ?? id)
+    return mapValues(grouped, group => columnGroups(group, remaining))
+  }
+
+  return {
+    get: id => byId.get(id),
+    target: id => {
+      const series = byId.get(id)
+      if (!series || preferred.some(part => !isDisplayValue(series.parts[part]))) return null
+      const context = series.parts[contextIndex]
+      if (!context) return null
+      const labels = Object.fromEntries(
+        preferred.map(part => [groups[part].slice(6), series.parts[part]])
+      )
+      return { context, node: series.node, labels }
+    },
+    matrix: (ids, columns) => {
+      const rows = groupBy(ids, id => {
+        const series = byId.get(id)
+        return series
+          ? JSON.stringify([series.node, ...preferred.map(part => series.names.get(part).name)])
+          : id
+      })
+      return [
+        rows,
+        columnGroups(ids, columns),
+        groups.filter(group => !columns.includes(group)),
+        true,
+      ]
+    },
+  }
+}

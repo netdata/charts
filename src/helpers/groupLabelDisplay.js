@@ -1,7 +1,7 @@
 // The Agent reports an empty label value as "[none]" and a label missing from an instance as "[unset]".
 const placeholderValues = new Set(["[none]", "[unset]"])
 
-const isDisplayValue = value =>
+export const isDisplayValue = value =>
   typeof value === "string" && value.trim() !== "" && !placeholderValues.has(value)
 
 const getLabelValue = (viewDimensions, key, index) => {

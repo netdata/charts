@@ -17,7 +17,7 @@ const getNodeKeys = nodes => {
   return keys
 }
 
-const resolveNodeKey = (chart, nodeId) => {
+export const resolveNodeKey = (chart, nodeId) => {
   const nodes = chart.getAttribute("nodes")
   if (nodes?.[nodeId]) return nodeId
 

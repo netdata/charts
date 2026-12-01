@@ -1,14 +1,12 @@
 import { getValueByPeriod } from "@/components/provider"
-import { findDimensionId } from "@/components/table/columns"
-import { getValue } from "@/helpers/crud"
+import { getRowDimensionId } from "@/components/table/columns"
+
+export { getRowDimensionId }
 
 export const hotPercent = 80
 
 const emptyRows = []
 const cache = new WeakMap()
-
-export const getRowDimensionId = (keysStr, { key, ids, contextGroups } = {}) =>
-  findDimensionId(getValue(keysStr, ids, contextGroups, "|"), key)
 
 const readValue = (chart, id) => {
   if (!id || !chart.isDimensionVisible(id)) return null

@@ -17,8 +17,8 @@ import {
 import { getConversionAttributes } from "@/helpers/unitConversion/getConversionUnits"
 import groupBy from "lodash/groupBy"
 import isEmpty from "lodash/isEmpty"
-import { getNodeDisplayName, getNodeRawName } from "@/helpers/nodeDisplayName"
-import { getGroupLabelDisplay } from "@/helpers/groupLabelDisplay"
+import { getNodeDisplayName, getNodeRawName, resolveNodeKey } from "@/helpers/nodeDisplayName"
+import { makeGroupedTable } from "@/helpers/groupedTable"
 import { getPointValue } from "./getPointValue"
 
 const dimensionNameCollator = new Intl.Collator(undefined, {
@@ -398,6 +398,36 @@ export default (chart, sdk) => {
       .join(",")
   }
 
+  let previousView
+  let previousDisplay
+  let groupedTable
+  const getGroupedTable = () => {
+    const display = chart.getAttribute("groupByLabelDisplay")
+    const view = chart.getAttribute("viewDimensions")
+    if (previousView !== view || previousDisplay !== display) {
+      groupedTable = isEmpty(display) ? null : makeGroupedTable(view, display)
+      previousView = view
+      previousDisplay = display
+    }
+    return groupedTable
+  }
+
+  chart.getTableCellTarget = id => {
+    const target = getGroupedTable()?.target(id)
+    if (!target) return null
+    const nodes = chart.getAttribute("nodes") || {}
+    let nodeId
+    if (target.node) {
+      nodeId = resolveNodeKey(chart, target.node)
+      if (!Object.hasOwn(nodes, nodeId)) return null
+    } else {
+      const nodeIds = Object.keys(nodes)
+      if (nodeIds.length !== 1) return null
+      nodeId = nodeIds[0]
+    }
+    return { context: target.context, nodeId, labels: target.labels }
+  }
+
   const getName = (id, partIndex, alias) => {
     const viewDimensions = chart.getAttribute("viewDimensions")
 
@@ -406,16 +436,21 @@ export default (chart, sdk) => {
     const rawName = viewDimensions.names[dimensionsById[id]] || id
     let dimName = alias ? aliasNodeNames(id, rawName) : rawName
 
-    if (!isNaN(partIndex))
-      dimName =
-        (alias &&
-          getGroupLabelDisplay(
-            chart.getAttribute("groupByLabelDisplay"),
-            viewDimensions,
-            dimensionsById[id],
-            partIndex
-          )) ||
-        (dimName.split(",")?.[partIndex] ?? dimName)
+    if (!isNaN(partIndex)) {
+      const series = getGroupedTable()?.get(id)
+      const entry = series?.names.get(partIndex)
+      if (entry) return alias ? entry.name : entry.raw
+      const group = viewDimensions.grouped?.[partIndex]
+      if (series && group?.startsWith("label:")) return series.parts[partIndex]
+      if (series && group === "node") {
+        const node = series.node
+        const rawNode =
+          getNodeRawName(chart, node) ||
+          dimName.split(",").at(partIndex - viewDimensions.grouped.length)
+        return alias ? getNodeDisplayName(chart, node, rawNode) : rawNode
+      }
+      dimName = dimName.split(",")?.[partIndex] ?? dimName
+    }
 
     if (isHeatmap(chart)) return formatHeatmapLabel(withoutPrefix(dimName), chart.getHeatmapScale())
 
@@ -645,6 +680,9 @@ export default (chart, sdk) => {
     const dimensionIds = chart.getDimensionIds()
     const groups = chart.getDimensionGroups()
     const tableColumns = chart.getAttribute("tableColumns")
+
+    const table = getGroupedTable()
+    if (table) return table.matrix(dimensionIds, tableColumns)
 
     let forRows = []
 

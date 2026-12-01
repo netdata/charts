@@ -14,6 +14,7 @@ import Tooltip from "@/components/tooltip"
 import sanitizeId from "@/helpers/sanitizeId"
 import Label from "@/components/filterToolbox/label"
 import { getValue } from "@/helpers/crud"
+import MetricCellAction from "./metricCellAction"
 
 const metricsByValue = {
   dimension: "dimensions",
@@ -98,8 +99,19 @@ export const findDimensionId = (value, key) => {
   return ids.find(id => typeof id === "string" && id.includes(key))
 }
 
-const getRowDimensionId = (keysStr, { key, ids, contextGroups }) =>
-  findDimensionId(getValue(keysStr, ids, contextGroups, "|"), key)
+const columnMembers = new WeakMap()
+
+export const getRowDimensionId = (keysStr, { ids, contextGroups } = {}) => {
+  const column = getValue(keysStr, undefined, contextGroups, "|")
+  if (!Array.isArray(column)) return ids?.find(id => id === column)
+
+  let members = columnMembers.get(column)
+  if (!members) {
+    members = new Set(column)
+    columnMembers.set(column, members)
+  }
+  return ids?.find(id => members.has(id))
+}
 
 const DisplayValue = ({ id, visible }) => {
   const value = useLatestDisplayValue(id, { allowNull: true })
@@ -114,7 +126,10 @@ const TooltipValue = ({ id }) => {
   return `${value} ${units}`
 }
 
-export const valueColumn = (chart, { dimensionLabel = "Value", dimensionId, keys = [] }) => {
+export const valueColumn = (
+  chart,
+  { dimensionLabel = "Value", dimensionId, keys = [], tableCellDrilldown }
+) => {
   const keysStr = keys.length ? keys.join("|") : ""
 
   return {
@@ -146,18 +161,21 @@ export const valueColumn = (chart, { dimensionLabel = "Value", dimensionId, keys
         </TextSmall>
       ),
     },
-    cell: ({
-      row: {
-        original: { key, ids, contextGroups },
-      },
-    }) => {
-      const id = getRowDimensionId(keysStr, { key, ids, contextGroups })
+    cell: ({ row: { original: row } }) => {
+      const id = getRowDimensionId(keysStr, row)
       const visible = useVisibleDimensionId(id)
 
-      return (
+      const value = (
         <Tooltip content={visible ? <TooltipValue id={id} /> : null}>
           <DisplayValue id={id} visible={visible} />
         </Tooltip>
+      )
+      return tableCellDrilldown && visible ? (
+        <MetricCellAction chart={chart} id={id}>
+          {value}
+        </MetricCellAction>
+      ) : (
+        value
       )
     },
   }

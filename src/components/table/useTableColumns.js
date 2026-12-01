@@ -17,6 +17,7 @@ export const useTableColumns = (options = {}) => {
   const chart = useChart()
   const contextScope = useAttributeValue("contextScope")
   const isModern = useIsModern()
+  const tableCellDrilldown = useAttributeValue("tableCellDrilldown")
   const { period, dimensionIds, groups, labels, contextGroups } = options
 
   return useMemo(() => {
@@ -69,6 +70,7 @@ export const useTableColumns = (options = {}) => {
                   dimensionId: contextGroups[context][dimension]?.[0],
                   keys: [context, dimension],
                   ...options,
+                  tableCellDrilldown,
                 })
               )
             : [],
@@ -79,7 +81,17 @@ export const useTableColumns = (options = {}) => {
         }
       }),
     ]
-  }, [chart, contextScope, period, dimensionIds, groups, labels, contextGroups, isModern])
+  }, [
+    chart,
+    contextScope,
+    period,
+    dimensionIds,
+    groups,
+    labels,
+    contextGroups,
+    isModern,
+    tableCellDrilldown,
+  ])
 }
 
 export default useTableColumns

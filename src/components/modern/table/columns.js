@@ -14,6 +14,7 @@ import {
 import Tooltip from "@/components/tooltip"
 import Label from "@/components/filterToolbox/label"
 import { labelColumn, valueColumn } from "@/components/table/columns"
+import MetricCellAction from "@/components/table/metricCellAction"
 import reducedMotion from "@/components/helpers/reducedMotion"
 import { describeWindowChange, isPercentUnit } from "@/helpers/valueFocus"
 import { useValueFocus } from "@/components/modern/focus"
@@ -397,7 +398,7 @@ const MissingValue = () => (
 )
 
 export const modernValueColumn = (chart, options = {}) => {
-  const { keys = [] } = options
+  const { keys = [], tableCellDrilldown } = options
   const keysStr = keys.length ? keys.join("|") : ""
   const [context, dimension] = keys
   const base = valueColumn(chart, options)
@@ -405,20 +406,22 @@ export const modernValueColumn = (chart, options = {}) => {
   return {
     ...base,
     header: makeValueHeader(base.name),
-    cell: ({
-      row: {
-        original: { key, ids, contextGroups },
-      },
-      table,
-    }) => {
-      const id = getRowDimensionId(keysStr, { key, ids, contextGroups })
+    cell: ({ row: { original: row }, table }) => {
+      const id = getRowDimensionId(keysStr, row)
       const visible = useVisibleDimensionId(id)
 
       if (!id) return <MissingValue />
 
       if (!visible) return null
 
-      return <ModernValue id={id} table={table} context={context} dimension={dimension} />
+      const value = <ModernValue id={id} table={table} context={context} dimension={dimension} />
+      return tableCellDrilldown ? (
+        <MetricCellAction chart={chart} id={id}>
+          {value}
+        </MetricCellAction>
+      ) : (
+        value
+      )
     },
   }
 }
