@@ -13,7 +13,6 @@ import {
 import Tooltip from "@/components/tooltip"
 import sanitizeId from "@/helpers/sanitizeId"
 import Label from "@/components/filterToolbox/label"
-import { getValue } from "@/helpers/crud"
 import MetricCellAction from "./metricCellAction"
 
 const metricsByValue = {
@@ -101,8 +100,8 @@ export const findDimensionId = (value, key) => {
 
 const columnMembers = new WeakMap()
 
-export const getRowDimensionId = (keysStr, { ids, contextGroups } = {}) => {
-  const column = getValue(keysStr, undefined, contextGroups, "|")
+export const getRowDimensionId = (context, dimension, { ids, contextGroups } = {}) => {
+  const column = contextGroups?.[context]?.[dimension]
   if (!Array.isArray(column)) return ids?.find(id => id === column)
 
   let members = columnMembers.get(column)
@@ -130,21 +129,21 @@ export const valueColumn = (
   chart,
   { dimensionLabel = "Value", dimensionId, keys = [], tableCellDrilldown }
 ) => {
-  const keysStr = keys.length ? keys.join("|") : ""
+  const [context, dimension] = keys
 
   return {
-    id: sanitizeId(`value${keysStr}`),
+    id: sanitizeId(`value${keys.join("|")}`),
     name: dimensionLabel,
     header: () => <TextSmall>{dimensionLabel}</TextSmall>,
     sortingFn: (rowA, rowB) => {
       return compareBasic(
         getValueByPeriod.latest({
           chart,
-          id: getRowDimensionId(keysStr, rowA.original),
+          id: getRowDimensionId(context, dimension, rowA.original),
         }),
         getValueByPeriod.latest({
           chart,
-          id: getRowDimensionId(keysStr, rowB.original),
+          id: getRowDimensionId(context, dimension, rowB.original),
         })
       )
     },
@@ -162,7 +161,7 @@ export const valueColumn = (
       ),
     },
     cell: ({ row: { original: row } }) => {
-      const id = getRowDimensionId(keysStr, row)
+      const id = getRowDimensionId(context, dimension, row)
       const visible = useVisibleDimensionId(id)
 
       const value = (

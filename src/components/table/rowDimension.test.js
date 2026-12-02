@@ -10,7 +10,7 @@ it("resolves the metric shared by the exact row and column when interface names 
     contextGroups: { traffic: { in: [first, second] }, errors: { in: errors } },
   }
 
-  expect(getRowDimensionId("traffic|in", row)).toBe(second)
-  expect(getRowDimensionId("errors|in", row)).toBe(errors)
-  expect(getRowDimensionId("missing|in", row)).toBeUndefined()
+  expect(getRowDimensionId("traffic", "in", row)).toBe(second)
+  expect(getRowDimensionId("errors", "in", row)).toBe(errors)
+  expect(getRowDimensionId("missing", "in", row)).toBeUndefined()
 })

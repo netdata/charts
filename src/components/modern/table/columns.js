@@ -399,7 +399,6 @@ const MissingValue = () => (
 
 export const modernValueColumn = (chart, options = {}) => {
   const { keys = [], tableCellDrilldown } = options
-  const keysStr = keys.length ? keys.join("|") : ""
   const [context, dimension] = keys
   const base = valueColumn(chart, options)
 
@@ -407,7 +406,7 @@ export const modernValueColumn = (chart, options = {}) => {
     ...base,
     header: makeValueHeader(base.name),
     cell: ({ row: { original: row }, table }) => {
-      const id = getRowDimensionId(keysStr, row)
+      const id = getRowDimensionId(context, dimension, row)
       const visible = useVisibleDimensionId(id)
 
       if (!id) return <MissingValue />

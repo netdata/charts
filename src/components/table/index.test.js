@@ -1,10 +1,36 @@
-import { screen } from "@testing-library/react"
+import { act, screen } from "@testing-library/react"
 import "@testing-library/jest-dom"
 import { renderWithChart, makeTestChart } from "@jest/testUtilities"
 import { TableChart } from "./index"
+import { withoutDimensions, withValue } from "../../../fixtures/makeTablePayload"
 import tableFixture from "../../../fixtures/table"
 
 describe("TableChart", () => {
+  it.each(["default", "modern"])(
+    "shows dimensions containing a pipe in the %s table",
+    async designFlavour => {
+      const fixture = tableFixture[0]
+      const ids = fixture.view.dimensions.ids
+      const reads = ids.find(id => id.startsWith("reads,sda,") && id.endsWith(",disk.io"))
+      const others = ids.filter(id => id !== reads)
+      const payload = withValue(withoutDimensions(fixture, others), reads, 42)
+      const dimensions = payload.view.dimensions
+      dimensions.ids[0] = reads.replace("reads", "CLIENT|SETINFO")
+      dimensions.names[0] = dimensions.names[0].replace("reads", "CLIENT|SETINFO")
+      payload.result.labels[1] = dimensions.names[0]
+
+      const { chart } = makeTestChart({
+        mockData: payload,
+        attributes: { chartLibrary: "table", designFlavour },
+      })
+      await act(async () => chart.fetch())
+      renderWithChart(<TableChart />, { chart })
+
+      const cell = await screen.findByTestId("netdata-table-cell-valuedisk_io_CLIENT_SETINFO")
+      expect(cell).toHaveTextContent(/42\s*KiB\/s/)
+    }
+  )
+
   it("renders table chart container", () => {
     renderWithChart(<TableChart />)
 

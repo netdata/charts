@@ -20,11 +20,10 @@ const measureContext = (chart, rows, context) => {
   const columns = {}
 
   dimensions.forEach(dimension => {
-    const keysStr = `${context}|${dimension}`
     let columnMax = 0
 
     rows.forEach(row => {
-      const id = getRowDimensionId(keysStr, row)
+      const id = getRowDimensionId(context, dimension, row)
       if (!id) return
 
       const value = readValue(chart, id)
