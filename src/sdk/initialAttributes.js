@@ -195,6 +195,7 @@ export default {
 
   groupBy: ["dimension"],
   groupByLabel: [],
+  groupByLabelDisplay: {},
   postGroupBy: ["selected"],
   postGroupByLabel: [],
 
@@ -369,6 +370,7 @@ export default {
   },
 
   tableColumns: ["context", "dimension"],
+  tableCellDrilldown: false,
 
   bearer: null,
   xNetdataBearer: null,

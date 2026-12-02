@@ -1,6 +1,6 @@
 import { useMemo } from "react"
+import isEmpty from "lodash/isEmpty"
 import { useChart, useDimensionIds, useAttributeValue } from "@/components/provider"
-
 
 export const useTableMatrix = () => {
   const chart = useChart()
@@ -8,12 +8,15 @@ export const useTableMatrix = () => {
   const searchQuery = useAttributeValue("searchQuery")
   const hover = useAttributeValue("hoverX")
 
+  const display = useAttributeValue("groupByLabelDisplay")
+  const view = useAttributeValue("viewDimensions")
+  const groupedView = !isEmpty(display) && view
   const groups = chart.getDimensionGroups()
   const tableColumns = chart.getAttribute("tableColumns")
 
-  const [rowGroups, contextGroups, labels] = useMemo(() => {
+  const [rowGroups, contextGroups, labels, groupedDisplay] = useMemo(() => {
     return chart.getTableMatrix()
-  }, [chart, dimensionIds, groups, tableColumns])
+  }, [chart, dimensionIds, groups, tableColumns, groupedView, display])
 
   const matcher = useMemo(() => {
     if (!searchQuery) return null
@@ -27,16 +30,25 @@ export const useTableMatrix = () => {
 
   const data = useMemo(() => {
     return Object.keys(rowGroups).reduce((h, g) => {
-      if (matcher && !matcher(g)) return h
+      const ids = rowGroups[g]
+      if (matcher) {
+        const matches = text =>
+          typeof text === "string" && (text.includes(searchQuery) || matcher(text))
+        const keep = groupedDisplay
+          ? ids.some(matches) ||
+            labels.some(label => matches(chart.getDimensionName(ids[0], groups.indexOf(label))))
+          : matcher(g)
+        if (!keep) return h
+      }
 
       h.push({
         key: g,
-        ids: matcher ? rowGroups[g].filter(matcher) : rowGroups[g],
+        ids: matcher && !groupedDisplay ? ids.filter(matcher) : ids,
         contextGroups,
       })
       return h
     }, [])
-  }, [matcher, rowGroups, hover, contextGroups])
+  }, [chart, matcher, searchQuery, rowGroups, hover, contextGroups, groupedDisplay, groups, labels])
 
   return {
     rowGroups,
