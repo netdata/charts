@@ -1,7 +1,8 @@
 import { useEffect, useMemo } from "react"
-import { useChart, useAttributeValue } from "@/components/provider"
+import { useChart, useAttributeValue, useDrawerAction } from "@/components/provider"
 import { fetchComparisonData } from "./dataFetcher"
-import { calculateStats, calculateComparisons } from "./calculations"
+import { getComparedUnits, getSharedUnit } from "@/helpers/statistics"
+import { calculateStats, calculateComparisons, blankStats } from "./calculations"
 
 export default () => {
   const chart = useChart()
@@ -9,17 +10,21 @@ export default () => {
   const loading = useAttributeValue("compareLoading")
   const error = useAttributeValue("compareError")
 
-  const drawerAction = useAttributeValue("drawer.action")
+  const drawerAction = useDrawerAction()
   const tab = useAttributeValue("drawer.tab")
   const overlays = useAttributeValue("overlays")
   const customPeriods = useAttributeValue("customPeriods", [])
   const mainLoaded = useAttributeValue("loaded")
   const mainLoading = useAttributeValue("loading")
   const mainError = useAttributeValue("error")
+  const legendSelection = useAttributeValue("selectedLegendDimensions")
 
-  const periods = useMemo(() => {
-    if (!rawPeriods?.length) return []
+  const { periods, dimensionId, mixedUnits } = useMemo(() => {
+    if (!rawPeriods?.length) return { periods: [], dimensionId: undefined, mixedUnits: false }
 
+    const visibleIds = chart.getDimensionIds().length ? chart.getVisibleDimensionIds() : null
+    const comparable =
+      getSharedUnit(getComparedUnits(chart, chart.getVisibleDimensionIds())) !== null
     const baseHighlightRange = tab === "selectedArea" ? overlays?.highlight?.range : null
 
     const periodsWithStats = rawPeriods.map(period => {
@@ -33,17 +38,29 @@ export default () => {
         }
       }
 
+      const [after, before] = highlightRange || [period.after, period.before]
+
+      const stats = period.payload
+        ? calculateStats(period.payload, highlightRange, visibleIds)
+        : null
+
       return {
         ...period,
-        stats: period.payload ? calculateStats(period.payload, highlightRange) : null,
+        ...(period.isBase && { label: baseHighlightRange ? "Selection" : "Window" }),
+        interval: { after, before },
+        stats: stats && !comparable ? blankStats(stats) : stats,
       }
     })
 
-    return calculateComparisons(periodsWithStats)
-  }, [rawPeriods, tab, overlays?.highlight?.range])
+    return {
+      periods: calculateComparisons(periodsWithStats),
+      dimensionId: visibleIds?.[0],
+      mixedUnits: !comparable,
+    }
+  }, [rawPeriods, tab, overlays?.highlight?.range, legendSelection])
 
   useEffect(() => {
-    if (drawerAction !== "compare") return
+    if (drawerAction !== "compare" && drawerAction !== "overview") return
     if (!chart) return
 
     const fetchData = async () => {
@@ -65,5 +82,5 @@ export default () => {
     return unsubscribe
   }, [drawerAction, customPeriods, mainLoaded, mainLoading, mainError])
 
-  return { periods, loading, error }
+  return { periods, dimensionId, mixedUnits, loading, error }
 }

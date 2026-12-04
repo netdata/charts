@@ -1,3 +1,5 @@
+import { useMemo } from "react"
+import { useAttributeValue } from "@/components/provider"
 import { getAlias } from "@/helpers/units"
 import { getPointValue } from "@/sdk/makeChart/getPointValue"
 import { normalizeDataQueryUnits } from "@/sdk/dataQuery/response"
@@ -52,6 +54,22 @@ const makeAbortError = () => {
   const error = new Error("The sparkline request was aborted")
   error.name = "AbortError"
   return error
+}
+
+const rangeOf = (tab, overlays) => {
+  const range = tab === "selectedArea" ? overlays?.highlight?.range : null
+
+  return range ? { after: range[0], before: range[1] } : {}
+}
+
+export const getSparklineRange = chart =>
+  rangeOf(chart.getAttribute("drawer.tab", "window"), chart.getAttribute("overlays"))
+
+export const useSparklineRange = () => {
+  const tab = useAttributeValue("drawer.tab", "window")
+  const overlays = useAttributeValue("overlays")
+
+  return useMemo(() => rangeOf(tab, overlays), [tab, overlays])
 }
 
 export const getSparklineRequestKey = attrs =>

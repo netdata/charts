@@ -184,6 +184,103 @@ describe("dataTransformer", () => {
       expect(transformWeightsData(response, groupBy, chart)[0].anomalyRate).toBe(10)
     })
 
+    describe("with the chart's abs setting", () => {
+      const ioResponse = {
+        result: [
+          {
+            id: "reads,node-1",
+            nm: "reads,node-1",
+            v: [
+              [0.45, 0.45, 0.45, 0.45, 1],
+              [0, 0.45, 47.24, 380, 840, 0],
+            ],
+          },
+          {
+            id: "writes,node-1",
+            nm: "writes,node-1",
+            v: [
+              [2.94, 2.94, 2.94, 2.94, 1],
+              [-44.29, -2.94, 0, -2472, 840, 0],
+            ],
+          },
+          {
+            id: "swing,node-1",
+            nm: "swing,node-1",
+            v: [
+              [1, 1, 1, 1, 1],
+              [-8, -1, 5, -840, 840, 0],
+            ],
+          },
+        ],
+      }
+      const groupBy = ["dimension", "node"]
+
+      it("shows absolute statistics when abs is on", () => {
+        const { chart: absChart } = makeTestChart({ attributes: { abs: true } })
+        const [reads, writes, swing] = transformWeightsData(ioResponse, groupBy, absChart)
+
+        expect(reads.timeframe).toMatchObject({ min: 0, avg: 0.45, max: 47.24, sum: 380 })
+        expect(writes.timeframe).toMatchObject({ min: 0, avg: 2.94, max: 44.29, sum: 2472 })
+        expect(swing.timeframe).toMatchObject({ min: null, avg: null, max: 8, sum: null })
+      })
+
+      it("marks only a range that crosses zero as underivable when abs is on", () => {
+        const { chart: absChart } = makeTestChart({ attributes: { abs: true } })
+        const [reads, writes, swing] = transformWeightsData(ioResponse, groupBy, absChart)
+
+        expect(reads.timeframe.crossesZero).toBeUndefined()
+        expect(writes.timeframe.crossesZero).toBeUndefined()
+        expect(swing.timeframe.crossesZero).toBe(true)
+      })
+
+      it("cannot derive the absolute min, average and sum of samples like -8 and 6", () => {
+        const { chart: absChart } = makeTestChart({ attributes: { abs: true } })
+        const mixed = {
+          id: "mixed",
+          nm: "mixed",
+          v: [
+            [7, 7, 7, 7, 1],
+            [-8, -1, 6, -2, 2, 0],
+          ],
+        }
+        const [item] = transformWeightsData({ result: [mixed] }, ["dimension"], absChart)
+
+        expect(item.timeframe).toMatchObject({
+          min: null,
+          avg: null,
+          max: 8,
+          sum: null,
+          count: 2,
+          crossesZero: true,
+        })
+      })
+
+      it("swaps a negative range into its absolute order", () => {
+        const { chart: absChart } = makeTestChart({ attributes: { abs: true } })
+        const out = {
+          id: "out",
+          nm: "out",
+          v: [
+            [3, 3, 3, 3, 1],
+            [-9, -3, -1, -30, 10, 0],
+          ],
+        }
+        const [item] = transformWeightsData({ result: [out] }, ["dimension"], absChart)
+
+        expect(item.timeframe).toMatchObject({ min: 1, avg: 3, max: 9, sum: 30 })
+      })
+
+      it("keeps the signed statistics when abs is off", () => {
+        const { chart: signedChart } = makeTestChart({ attributes: { abs: false } })
+        const [reads, writes, swing] = transformWeightsData(ioResponse, groupBy, signedChart)
+
+        expect(reads.timeframe).toMatchObject({ min: 0, avg: 0.45, max: 47.24, sum: 380 })
+        expect(writes.timeframe).toMatchObject({ min: -44.29, avg: -2.94, max: 0, sum: -2472 })
+        expect(swing.timeframe).toMatchObject({ min: -8, avg: -1, max: 5, sum: -840 })
+        expect(swing.timeframe.crossesZero).toBeUndefined()
+      })
+    })
+
     it("handles different groupBy orders", () => {
       const groupBy = ["node", "dimension", "context"]
       const result = transformWeightsData(weightsResponse, groupBy, chart)
@@ -287,7 +384,7 @@ describe("dataTransformer", () => {
         min: -1,
         max: 9,
         sum: 35,
-        avg: 35 / 3,
+        avg: 35 / 7,
         count: 7,
         anomaly_count: undefined,
       })
@@ -305,7 +402,7 @@ describe("dataTransformer", () => {
         min: 0,
         max: 8,
         sum: 35,
-        avg: 17.5,
+        avg: 35 / 3,
         count: 3,
         anomaly_count: undefined,
       })
@@ -431,6 +528,48 @@ describe("dataTransformer", () => {
       expect(tree.map(node => node.id)).toEqual(["2", "10", "alpha"])
     })
 
+    it("leaves a group's min, average and sum underivable when a member crosses zero", () => {
+      const groupBy = ["node", "dimension"]
+      const flatData = [
+        makeTreeItem(
+          {
+            values: ["node-a", "in"],
+            nm: "in",
+            timeframe: { min: 1, avg: 2, max: 3, sum: 20, count: 10, anomaly_count: 1 },
+          },
+          groupBy
+        ),
+        makeTreeItem(
+          {
+            values: ["node-a", "swing"],
+            nm: "swing",
+            timeframe: {
+              min: null,
+              avg: null,
+              max: 8,
+              sum: null,
+              count: 10,
+              anomaly_count: 1,
+              crossesZero: true,
+            },
+          },
+          groupBy
+        ),
+      ]
+
+      const [nodeA] = buildHierarchicalTree(flatData, groupBy)
+
+      expect(nodeA.timeframe).toEqual({
+        min: null,
+        max: 8,
+        sum: null,
+        avg: null,
+        count: 20,
+        anomaly_count: 2,
+        crossesZero: true,
+      })
+    })
+
     it("handles single-level grouping", () => {
       const groupBy = ["dimension"]
       const flatData = transformWeightsData(weightsResponse, groupBy, chart)
@@ -496,7 +635,7 @@ describe("dataTransformer", () => {
         min: 0.5,
         max: 600.5,
         sum: 180300,
-        avg: 180300 / 450,
+        avg: 180300 / 900,
         count: 900,
         anomaly_count: undefined,
       })
@@ -514,7 +653,7 @@ describe("dataTransformer", () => {
         min: 0.5,
         max: 30.5,
         sum: 465,
-        avg: 465 / 22,
+        avg: 465 / 44,
         count: 44,
         anomaly_count: undefined,
       })
@@ -531,7 +670,7 @@ describe("dataTransformer", () => {
         min: 1.5,
         max: 2.5,
         sum: 2,
-        avg: 2,
+        avg: 1,
         count: 2,
         anomaly_count: undefined,
       })
@@ -575,7 +714,10 @@ describe("dataTransformer", () => {
         {
           id: "load1,system.load,mg-1",
           nm: "load1,system.load,host-1",
-          v: [[1, 1, 1, 1, 1], [0, 0, 0, 0, 1, 0]],
+          v: [
+            [1, 1, 1, 1, 1],
+            [0, 0, 0, 0, 1, 0],
+          ],
         },
       ],
       v_schema: weightsResponse.v_schema,
@@ -600,7 +742,10 @@ describe("dataTransformer", () => {
         {
           id: "load1,system.load,mg-1",
           nm: "load1,system.load,host-1",
-          v: [[1, 1, 1, 1, 1], [0, 0, 0, 0, 1, 0]],
+          v: [
+            [1, 1, 1, 1, 1],
+            [0, 0, 0, 0, 1, 0],
+          ],
         },
       ],
       v_schema: weightsResponse.v_schema,

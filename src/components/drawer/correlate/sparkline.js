@@ -1,7 +1,6 @@
 import { memo, useEffect, useMemo, useState } from "react"
 import { Flex } from "@netdata/netdata-ui"
 import { useAttributeValue, useChart } from "@/components/provider"
-import { getConversionAttributes } from "@/helpers/unitConversion/getConversionUnits"
 import dimensionColors from "@/sdk/makeChart/theme/dimensionColors"
 import { ValueUnitGrid } from "@/components/line/dimensions/valueWithUnit"
 import SparklineCanvas from "./sparklineCanvas"
@@ -9,11 +8,14 @@ import {
   getSparklineBatchAttributes,
   getSparklineBatchDimensions,
   getSparklineDataFetcher,
+  useSparklineRange,
 } from "./sparklineData"
+import { convertLatest } from "../valueFormat"
 
 const valueWidth = 144
 
 const Sparkline = memo(({ dimension, dimensions }) => {
+  const range = useSparklineRange()
   const after = useAttributeValue("after")
   const before = useAttributeValue("before")
   const points = useAttributeValue("points")
@@ -30,14 +32,24 @@ const Sparkline = memo(({ dimension, dimensions }) => {
   const attrs = useMemo(
     () =>
       getSparklineBatchAttributes(chart, batchDimensions, {
-        after,
-        before,
+        after: range.after ?? after,
+        before: range.before ?? before,
         points,
         renderedAt,
         liveAnchor,
         aggregationMethod,
       }),
-    [after, aggregationMethod, batchDimensions, before, chart, liveAnchor, points, renderedAt]
+    [
+      after,
+      aggregationMethod,
+      batchDimensions,
+      before,
+      chart,
+      liveAnchor,
+      points,
+      range,
+      renderedAt,
+    ]
   )
   const [series, setSeries] = useState(null)
 
@@ -54,19 +66,7 @@ const Sparkline = memo(({ dimension, dimensions }) => {
     return () => controller.abort()
   }, [attrs, dimension.dimension, getData])
 
-  const formatted = useMemo(() => {
-    if (!series || series.latest === null) return { value: "-", unit: "" }
-
-    const unitAttributes = getConversionAttributes(chart, series.unit, {
-      min: series.latest,
-      max: series.latest,
-    })
-
-    return {
-      value: chart.getConvertedValue(series.latest, { unitAttributes }),
-      unit: chart.getUnitSign({ unitAttributes }),
-    }
-  }, [chart, series])
+  const formatted = useMemo(() => convertLatest(chart, series), [chart, series])
   const color = useMemo(() => dimensionColors[11][chart.getThemeIndex()], [chart, theme])
 
   return (

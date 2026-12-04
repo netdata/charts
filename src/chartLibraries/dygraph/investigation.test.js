@@ -88,6 +88,54 @@ test.each([true, false])(
   }
 )
 
+test.each([true, false])(
+  "dygraph mouse clicks pin the clicked point only while annotations are enabled (%s)",
+  async enabled => {
+    const { chart, ui, teardown } = await mount({
+      enabledAnnotations: enabled,
+      designFlavour: "modern",
+    })
+    try {
+      const x = (after + 100) * 1000
+      ui.trigger("click", { target: ui.getElement(), clientX: 200, clientY: 100 }, x, [])
+      expect(chart.getAttribute("clickX") ?? null).toEqual(enabled ? [x, null] : null)
+    } finally {
+      teardown()
+    }
+  }
+)
+
+test("dygraph mouse clicks do not pin a point in the classic flavour", async () => {
+  const { chart, ui, teardown } = await mount({
+    enabledAnnotations: true,
+    designFlavour: "default",
+  })
+  try {
+    const x = (after + 100) * 1000
+    ui.trigger("click", { target: ui.getElement(), clientX: 200, clientY: 100 }, x, [])
+    expect(chart.getAttribute("clickX") ?? null).toBeNull()
+  } finally {
+    teardown()
+  }
+})
+
+test("dygraph pins a repeated click on the same point again after it was cleared", async () => {
+  const { chart, ui, teardown } = await mount({
+    enabledAnnotations: true,
+    designFlavour: "modern",
+  })
+  try {
+    const x = (after + 100) * 1000
+    const event = { target: ui.getElement(), clientX: 200, clientY: 100 }
+    ui.trigger("click", event, x, [])
+    chart.updateAttribute("clickX", null)
+    ui.trigger("click", event, x, [])
+    expect(chart.getAttribute("clickX")).toEqual([x, null])
+  } finally {
+    teardown()
+  }
+})
+
 test.each([true, false])("dygraph touch taps follow the annotation setting (%s)", async enabled => {
   const { chart, ui, teardown } = await mount({ enabledAnnotations: enabled })
   try {

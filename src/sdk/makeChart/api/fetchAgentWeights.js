@@ -1,10 +1,15 @@
-import { getChartURLOptions, getChartPayload, getWeightsWindow } from "./helpers"
+import {
+  getChartURLOptions,
+  getChartPayload,
+  getWeightsWindow,
+  parseWeightsResponse,
+} from "./helpers"
 import { getWeightsBaseline } from "@/sdk/correlationBaseline"
 import { agentScopeParams } from "@/sdk/dataQuery/request"
 
 const wildcard = "*"
 
-const getPayload = (chart, attrs = {}) => {
+export const getPayload = (chart, attrs = {}) => {
   const chartAttributes = chart.getAttributes()
   const chartPayload = getChartPayload(chart, attrs)
   const { after, before, points, time_group, time_resampling } = chartPayload
@@ -72,5 +77,5 @@ export default (chart, { attrs, ...options } = {}) => {
   const query = new URLSearchParams(payload).toString()
   const url = `${host}/weights?${query}`
 
-  return fetch(url, options).then(response => response.json())
+  return fetch(url, options).then(parseWeightsResponse)
 }

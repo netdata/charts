@@ -1,0 +1,163 @@
+import { makeTestChart } from "@jest/testUtilities"
+import {
+  transformWeightsData,
+  buildHierarchicalTree,
+} from "@/components/drawer/drillDown/dataTransformer"
+import withTotals from "./totals"
+
+const leaf = (id, avg, extra = {}) => ({
+  id,
+  timeframe: { min: 0, avg, max: avg * 2, sum: avg * 10, count: 10, anomaly_count: 1 },
+  ...extra,
+})
+
+describe("withTotals", () => {
+  it("leaves a row without members as it is", () => {
+    const rows = [leaf("user", 0.3)]
+
+    expect(withTotals(rows)).toEqual(rows)
+  })
+
+  it("sets a group average to the sum of its members' averages", () => {
+    const [group] = withTotals([
+      { id: "node", timeframe: { avg: 0.1 }, children: [leaf("a", 0.3), leaf("b", 0.6)] },
+    ])
+
+    expect(group.timeframe.avg).toBeCloseTo(0.9, 10)
+  })
+
+  it("sums through nested groups", () => {
+    const [node] = withTotals([
+      {
+        id: "node",
+        timeframe: { avg: 0 },
+        children: [
+          { id: "i1", timeframe: { avg: 0 }, children: [leaf("a", 1), leaf("b", 2)] },
+          { id: "i2", timeframe: { avg: 0 }, children: [leaf("c", 4)] },
+        ],
+      },
+    ])
+
+    expect(node.children.map(child => child.timeframe.avg)).toEqual([3, 4])
+    expect(node.timeframe.avg).toBe(7)
+  })
+
+  it("drops min and max of a group, which cannot be derived from its members", () => {
+    const [group] = withTotals([
+      { id: "node", timeframe: { min: 0, avg: 0, max: 9 }, children: [leaf("a", 1)] },
+    ])
+
+    expect(group.timeframe.min).toBeNull()
+    expect(group.timeframe.max).toBeNull()
+  })
+
+  it("keeps the other statistics of a group, such as the anomaly figures", () => {
+    const [group] = withTotals([
+      {
+        id: "node",
+        timeframe: { avg: 0, count: 40, anomaly_count: 4 },
+        anomalyRate: 10,
+        children: [leaf("a", 1)],
+      },
+    ])
+
+    expect(group.timeframe.count).toBe(40)
+    expect(group.timeframe.anomaly_count).toBe(4)
+    expect(group.anomalyRate).toBe(10)
+  })
+
+  it("has no total when any member has no average, rather than a partial one", () => {
+    const [group] = withTotals([
+      {
+        id: "node",
+        timeframe: {},
+        children: [leaf("a", 2), { id: "b", timeframe: { avg: null } }],
+      },
+    ])
+
+    expect(group.timeframe.avg).toBeNull()
+  })
+
+  it("has no total when no member has an average", () => {
+    const [group] = withTotals([
+      { id: "node", timeframe: { avg: 5 }, children: [{ id: "b", timeframe: { avg: null } }] },
+    ])
+
+    expect(group.timeframe.avg).toBeNull()
+  })
+
+  describe("with in and out members of opposite sign", () => {
+    const ioResponse = {
+      result: [
+        {
+          id: "reads,node-1",
+          nm: "reads,node-1",
+          v: [
+            [0.45, 0.45, 0.45, 0.45, 1],
+            [0, 0.45, 47.24, 380, 840, 0],
+          ],
+        },
+        {
+          id: "writes,node-1",
+          nm: "writes,node-1",
+          v: [
+            [2.94, 2.94, 2.94, 2.94, 1],
+            [-44.29, -2.94, 0, -2472, 840, 0],
+          ],
+        },
+      ],
+    }
+    const groupNode = chart =>
+      withTotals(
+        buildHierarchicalTree(transformWeightsData(ioResponse, ["dimension", "node"], chart), [
+          "node",
+          "dimension",
+        ])
+      )[0]
+
+    it("totals the absolute averages when abs is on, matching the share basis", () => {
+      const { chart } = makeTestChart({ attributes: { abs: true } })
+      const node = groupNode(chart)
+
+      expect(node.timeframe.avg).toBeCloseTo(3.39, 10)
+      expect(node.timeframe.avg).toBeCloseTo(node.contribution, 10)
+    })
+
+    it("has no total when abs is on and a member's values cross zero", () => {
+      const { chart } = makeTestChart({ attributes: { abs: true } })
+      const swing = {
+        id: "swing,node-1",
+        nm: "swing,node-1",
+        v: [
+          [7, 7, 7, 7, 1],
+          [-8, -1, 6, -2, 2, 0],
+        ],
+      }
+      const [node] = withTotals(
+        buildHierarchicalTree(
+          transformWeightsData(
+            { result: [...ioResponse.result, swing] },
+            ["dimension", "node"],
+            chart
+          ),
+          ["node", "dimension"]
+        )
+      )
+
+      expect(node.timeframe.avg).toBeNull()
+      expect(node.timeframe.crossesZero).toBe(true)
+    })
+
+    it("keeps the signed total when abs is off", () => {
+      const { chart } = makeTestChart({ attributes: { abs: false } })
+
+      expect(groupNode(chart).timeframe.avg).toBeCloseTo(-2.49, 10)
+    })
+  })
+
+  it("keeps a member's own figures untouched", () => {
+    const [group] = withTotals([{ id: "node", timeframe: {}, children: [leaf("a", 2)] }])
+
+    expect(group.children[0].timeframe).toEqual(leaf("a", 2).timeframe)
+  })
+})

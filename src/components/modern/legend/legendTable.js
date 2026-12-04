@@ -34,7 +34,7 @@ const Wrapper = styled(Flex).attrs({
   position: "relative",
   flex: false,
   basis: "40%",
-  width: { min: 60, max: "50%" },
+  width: { min: 60, max: "min(50%, 80ch)" },
   height: { min: "0px" },
   overflow: "hidden",
   color: "inherit",

@@ -15,7 +15,7 @@ export const getCurrentTimeRange = chart => {
 export const getComparisonPeriods = ({ after, before }, customPeriods = []) => {
   const basePeriod = {
     id: "selected",
-    label: "Selected timeframe",
+    label: "Window",
     after,
     before,
     isBase: true,
@@ -47,6 +47,10 @@ export const normalizeComparisonPayload = rawPayload => {
     throw new Error("Invalid comparison response")
 
   const labels = result.labels
+  const dimensionIds = view?.dimensions?.ids ?? labels.slice(1)
+  if (!Array.isArray(dimensionIds) || dimensionIds.length !== labels.length - 1)
+    throw new Error("Invalid comparison response")
+
   const missingSyntheticLabels = syntheticLabels.filter(label => !labels.includes(label))
   const data = result.data.map(row => {
     if (!Array.isArray(row) || row.length !== labels.length || typeof row[0] !== "number")
@@ -64,6 +68,7 @@ export const normalizeComparisonPayload = rawPayload => {
 
   return {
     labels: [...labels, ...missingSyntheticLabels],
+    dimensionIds,
     data,
     viewUpdateEvery: view?.update_every,
   }
@@ -74,6 +79,7 @@ export const getMainPeriodPayload = chart => {
 
   return {
     ...chart.getPayload(),
+    dimensionIds: chart.getPayloadDimensionIds(),
     viewUpdateEvery: chart.getAttribute("viewUpdateEvery", 1),
   }
 }

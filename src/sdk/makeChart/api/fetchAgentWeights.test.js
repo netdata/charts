@@ -165,4 +165,24 @@ describe("fetchAgentWeights", () => {
     expect(urlParams.has("scope_labels")).toBe(false)
     expect(urlParams.has("scope_dimensions")).toBe(false)
   })
+
+  it("rejects an unsuccessful response that carries a JSON body", async () => {
+    const originalFetch = global.fetch
+    global.fetch = () =>
+      Promise.resolve({
+        ok: false,
+        status: 503,
+        json: () => Promise.resolve({ result: [] }),
+      })
+
+    try {
+      await expect(fetchAgentWeights(chart)).rejects.toThrow("503")
+    } finally {
+      global.fetch = originalFetch
+    }
+  })
+
+  it("keeps a successful empty result", async () => {
+    await expect(fetchAgentWeights(chart)).resolves.toEqual({ result: [] })
+  })
 })

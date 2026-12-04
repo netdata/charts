@@ -126,6 +126,60 @@ test.each([false, true])(
   }
 )
 
+test("a stationary mouse click pins the clicked point in the modern flavour", async () => {
+  const { chart, ui, teardown } = await mount({
+    enabledAnnotations: true,
+    designFlavour: "modern",
+  })
+  try {
+    const xs = []
+    ui.on("click", (event, x) => xs.push(x))
+    const over = ui.getUPlot().over
+    fireEvent.mouseDown(over, { clientX: 60, clientY: 50, button: 0 })
+    fireEvent.mouseUp(document, { clientX: 60, clientY: 50, button: 0 })
+    expect(chart.getAttribute("clickX")).toEqual([xs[0], null])
+    await settle()
+  } finally {
+    teardown()
+  }
+})
+
+test("a stationary mouse click does not pin a point in the classic flavour", async () => {
+  const { chart, ui, teardown } = await mount({
+    enabledAnnotations: true,
+    designFlavour: "default",
+  })
+  try {
+    const xs = []
+    ui.on("click", (event, x) => xs.push(x))
+    const over = ui.getUPlot().over
+    fireEvent.mouseDown(over, { clientX: 60, clientY: 50, button: 0 })
+    fireEvent.mouseUp(document, { clientX: 60, clientY: 50, button: 0 })
+    expect(xs).toHaveLength(1)
+    expect(chart.getAttribute("clickX") == null).toBe(true)
+    await settle()
+  } finally {
+    teardown()
+  }
+})
+
+test("a mouse drag does not pin a clicked point", async () => {
+  const { chart, ui, teardown } = await mount({
+    enabledAnnotations: true,
+    designFlavour: "modern",
+  })
+  try {
+    const over = ui.getUPlot().over
+    fireEvent.mouseDown(over, { clientX: 50, clientY: 50, button: 0 })
+    fireEvent.mouseMove(document, { clientX: 90, clientY: 50 })
+    fireEvent.mouseUp(document, { clientX: 90, clientY: 50, button: 0 })
+    expect(chart.getAttribute("clickX") == null).toBe(true)
+    await settle()
+  } finally {
+    teardown()
+  }
+})
+
 test("drag and modifier gestures do not emit finding clicks", async () => {
   const { ui, teardown } = await mount({ enabledAnnotations: false })
   try {

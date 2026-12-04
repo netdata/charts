@@ -1,3 +1,5 @@
+import { isRateUnit } from "@/helpers/units"
+
 /**
  * Statistical calculation utilities for dimension data
  */
@@ -27,7 +29,27 @@ export const calculatePercentile = (values, percentile) => {
     : sorted[lower] + (sorted[upper] - sorted[lower]) * (index - lower)
 }
 
-export const calculateAdvancedStats = (values, basicStats = {}, points = 0, updateEvery = 1) => {
+export const calculateVolume = (values, updateEvery = 1) =>
+  values.reduce((sum, value) => sum + Math.abs(value), 0) * (updateEvery || 1)
+
+export const hasVolume = units => [].concat(units).some(isRateUnit)
+
+export const hasSharedVolume = units => {
+  const [first, ...rest] = [].concat(units)
+  return isRateUnit(first) && rest.every(unit => unit === first)
+}
+
+export const getSharedUnit = units => {
+  const [first, ...rest] = [].concat(units)
+  return rest.every(unit => unit === first) ? first : null
+}
+
+export const getDimensionsUnits = (chart, ids) => ids.map(id => chart.getDimensionUnit(id))
+
+export const getComparedUnits = (chart, ids) =>
+  ids.length ? getDimensionsUnits(chart, ids) : [].concat(chart.getAttribute("units"))
+
+export const calculateAdvancedStats = (values, basicStats = {}, updateEvery = 1) => {
   if (!values?.length) return {}
 
   const { avg } = basicStats
@@ -41,12 +63,12 @@ export const calculateAdvancedStats = (values, basicStats = {}, points = 0, upda
     p95: calculatePercentile(values, 95),
     range: Math.max(...values) - Math.min(...values),
     count: values.length,
-    volume: avg ? avg * values.length * updateEvery : 0,
+    volume: calculateVolume(values, updateEvery),
     cv: avg && stddev ? (stddev / Math.abs(avg)) * 100 : null,
   }
 }
 
-export const calculateAllStats = (values, points = 0, updateEvery = 1) => {
+export const calculateAllStats = (values, updateEvery = 1) => {
   if (!values?.length) return {}
 
   const sum = values.reduce((a, b) => a + b, 0)
@@ -56,7 +78,7 @@ export const calculateAllStats = (values, points = 0, updateEvery = 1) => {
     max: Math.max(...values),
   }
 
-  const advancedStats = calculateAdvancedStats(values, basicStats, points, updateEvery)
+  const advancedStats = calculateAdvancedStats(values, basicStats, updateEvery)
 
   return { ...basicStats, ...advancedStats }
 }

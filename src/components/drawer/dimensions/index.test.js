@@ -1,8 +1,9 @@
-import { screen, waitFor } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import "@testing-library/jest-dom"
 import { DarkTheme } from "@netdata/netdata-ui"
 import { makeTestChart, renderWithChart } from "@jest/testUtilities"
 import systemLoadLine from "../../../../fixtures/systemLoadLine"
+import { makePayload, makeWave } from "../../../../fixtures/makeWavePayload"
 import Dimensions from "./index"
 
 describe("Dimensions", () => {
@@ -117,11 +118,71 @@ describe("Dimensions", () => {
     await user.clear(search)
     await user.type(search, "20.12")
 
-    await waitFor(() =>
-      expect(screen.queryAllByTestId("netdata-table-row")).toHaveLength(0)
-    )
+    await waitFor(() => expect(screen.queryAllByTestId("netdata-table-row")).toHaveLength(0))
     expect(screen.queryByText("load1")).not.toBeInTheDocument()
     expect(screen.queryByText("load5")).not.toBeInTheDocument()
     expect(screen.queryByText("load15")).not.toBeInTheDocument()
+  })
+
+  describe("volume", () => {
+    const renderVolume = unit => {
+      const { chart } = makeTestChart({
+        attributes: { locale: "en-US", drawer: { showAdvancedStats: true } },
+      })
+      chart.doneFetch(
+        makePayload({
+          context: "net.traffic",
+          title: "Traffic",
+          unit,
+          dimensions: [{ id: "received", values: makeWave({ center: 400, amplitude: 100 }) }],
+        })
+      )
+      renderWithChart(<Dimensions />, { chart })
+    }
+
+    it("shows a per-second rate's volume without the per-second denominator", async () => {
+      renderVolume("KiB/s")
+
+      const cell = await screen.findByTestId("netdata-table-cell-volume")
+
+      expect(within(cell).getByTestId("value-unit-cell").textContent).toBe("MiB")
+    })
+
+    it.each([[["bytes/s", "percentage"]], [["percentage", "bytes/s"]]])(
+      "shows the volume only for the per-second rows of %j",
+      async units => {
+        const { chart } = makeTestChart({
+          attributes: { locale: "en-US", drawer: { showAdvancedStats: true } },
+        })
+        chart.doneFetch(
+          makePayload({
+            context: "net.mixed",
+            title: "Mixed",
+            dimensions: units.map(unit => ({
+              id: unit === "bytes/s" ? "traffic" : "usage",
+              unit,
+              values: makeWave({ center: 400, amplitude: 100 }),
+            })),
+          })
+        )
+        renderWithChart(<Dimensions />, { chart })
+
+        const rowOf = id =>
+          screen.getAllByTestId("netdata-table-row").find(row => within(row).queryByText(id))
+        await screen.findAllByTestId("netdata-table-cell-volume")
+
+        expect(
+          within(rowOf("traffic")).getByTestId("netdata-table-cell-volume").textContent
+        ).toMatch(/B$/)
+        expect(within(rowOf("usage")).getByTestId("netdata-table-cell-volume").textContent).toBe("")
+      }
+    )
+
+    it("hides the volume when the unit is not per second", () => {
+      renderVolume("percentage")
+
+      expect(screen.getByText("P95")).toBeInTheDocument()
+      expect(screen.queryByText("Volume")).not.toBeInTheDocument()
+    })
   })
 })

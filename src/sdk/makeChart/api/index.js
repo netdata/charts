@@ -1,7 +1,7 @@
 import fetchAgentData from "./fetchAgentData"
-import fetchAgentWeights from "./fetchAgentWeights"
+import fetchAgentWeights, { getPayload as getAgentWeightsPayload } from "./fetchAgentWeights"
 import fetchCloudData from "./fetchCloudData"
-import fetchCloudWeights from "./fetchCloudWeights"
+import fetchCloudWeights, { getPayload as getCloudWeightsPayload } from "./fetchCloudWeights"
 import { withDataRequestAuth } from "../../dataQuery/request"
 
 export * from "./helpers"
@@ -13,6 +13,11 @@ export const fetchChartData = (chart, options) => {
 
   return agent ? fetchAgentData(chart, options) : fetchCloudData(chart, options)
 }
+
+export const getChartWeightsPayload = (chart, attrs) =>
+  chart.getAttribute("agent")
+    ? getAgentWeightsPayload(chart, attrs)
+    : getCloudWeightsPayload(chart, attrs)
 
 export const fetchChartWeights = (chart, options) => {
   const { agent } = chart.getAttributes()

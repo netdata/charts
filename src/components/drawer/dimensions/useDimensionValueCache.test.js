@@ -1,6 +1,7 @@
 import { makeTestChart } from "@jest/testUtilities"
 import { makeNumberSortingFn } from "./columns"
 import { createDimensionValueCache } from "./useDimensionValueCache"
+import { calculateStats } from "../compare/calculations"
 
 const getCellValue = cell => (cell !== null && typeof cell === "object" ? cell[0] : cell)
 
@@ -19,7 +20,7 @@ const makeStats = (ids, rows) =>
     { min: [], avg: [], max: [], arp: [] }
   )
 
-const makePayload = (ids, rows, { stats = makeStats(ids, rows) } = {}) => ({
+const makePayload = (ids, rows, { stats = makeStats(ids, rows), updateEvery = 1 } = {}) => ({
   summary: {
     contexts: [{ id: "test.context", sts: { min: 0, max: 100 } }],
   },
@@ -34,6 +35,7 @@ const makePayload = (ids, rows, { stats = makeStats(ids, rows) } = {}) => ({
   },
   view: {
     title: "Test chart",
+    update_every: updateEvery,
     units: "requests",
     chart_type: "line",
     dimensions: {
@@ -50,7 +52,7 @@ const makePayload = (ids, rows, { stats = makeStats(ids, rows) } = {}) => ({
   },
 })
 
-const value = number => [number, 0, 0]
+const value = (number, anomalyRate = 0) => [number, anomalyRate, 0]
 
 const loadChart = async payload => {
   const { chart } = makeTestChart({ mockData: payload })
@@ -65,11 +67,14 @@ const loadChart = async payload => {
 describe("dimension value cache", () => {
   it("calculates latest values and window stats from the chart payload", async () => {
     const chart = await loadChart(
-      makePayload(["low", "mid", "high"], [
-        [1000, value(1), value(2), value(10)],
-        [2000, value(1), value(4), value(20)],
-        [3000, value(1), value(6), value(30)],
-      ])
+      makePayload(
+        ["low", "mid", "high"],
+        [
+          [1000, value(1), value(2), value(10)],
+          [2000, value(1), value(4), value(20)],
+          [3000, value(1), value(6), value(30)],
+        ]
+      )
     )
 
     const cache = createDimensionValueCache(chart, { period: "window", includeAdvancedStats: true })
@@ -81,6 +86,26 @@ describe("dimension value cache", () => {
     expect(cache.get("mid", "median", { period: "window" })).toBe(4)
     expect(cache.get("mid", "range", { period: "window" })).toBe(4)
     expect(cache.get("mid", "volume", { period: "window" })).toBe(12)
+  })
+
+  it("returns no value for a hidden dimension instead of another dimension's value", async () => {
+    const chart = await loadChart(
+      makePayload(
+        ["a", "b"],
+        [
+          [1000, value(1), value(10)],
+          [2000, value(3), value(30)],
+        ]
+      )
+    )
+    chart.updateAttribute("selectedLegendDimensions", ["a"])
+
+    const cache = createDimensionValueCache(chart, { period: "window" })
+
+    expect(cache.get("a", "avg", { period: "window" })).toBe(2)
+    expect(cache.get("b", "avg", { period: "window" })).toBeNull()
+    expect(cache.get("b", "max", { period: "window" })).toBeNull()
+    expect(cache.get("b", "value", { period: "latest" })).toBeNull()
   })
 
   it("sorts by cached stat values without rescanning dimensions on every comparison", async () => {
@@ -167,7 +192,11 @@ describe("dimension value cache", () => {
     const chart = await loadChart(
       makePayload(
         ["a"],
-        [[1000, value(1)], [2000, value(3)], [3000, value(100)]],
+        [
+          [1000, value(1)],
+          [2000, value(3)],
+          [3000, value(100)],
+        ],
         {
           stats: {
             min: [1000],
@@ -190,10 +219,13 @@ describe("dimension value cache", () => {
 
   it("keeps incremental heatmap bucket delta semantics", async () => {
     const chart = await loadChart(
-      makePayload(["bucket_0", "bucket_1", "bucket_2"], [
-        [1000, value(10), value(15), value(25)],
-        [2000, value(20), value(30), value(45)],
-      ])
+      makePayload(
+        ["bucket_0", "bucket_1", "bucket_2"],
+        [
+          [1000, value(10), value(15), value(25)],
+          [2000, value(20), value(30), value(45)],
+        ]
+      )
     )
 
     chart.setAttribute("chartType", "heatmap")
@@ -204,5 +236,43 @@ describe("dimension value cache", () => {
     expect(cache.get("bucket_1", "avg", { period: "window" })).toBe(7.5)
     expect(cache.get("bucket_2", "avg", { period: "window" })).toBe(12.5)
     expect(cache.get("bucket_1", "value", { period: "latest" })).toBe(10)
+  })
+
+  it("integrates the volume over the seconds each point covers, as Compare does", async () => {
+    const rows = [
+      [1000, value(2)],
+      [6000, value(-4)],
+      [11000, value(6)],
+    ]
+    const chart = await loadChart(makePayload(["a"], rows, { updateEvery: 5 }))
+    const cache = createDimensionValueCache(chart, { period: "window" })
+    const compare = calculateStats({
+      data: rows.map(([time, [number]]) => [time, number]),
+      viewUpdateEvery: 5,
+    })
+
+    expect(cache.get("a", "volume", { period: "window" })).toBe(60)
+    expect(compare.volume).toBe(60)
+  })
+
+  it("rates the anomalies of the selected rows", async () => {
+    const chart = await loadChart(
+      makePayload(
+        ["a", "b"],
+        [
+          [1000, value(1, 0), value(1, 0)],
+          [2000, value(1, 10), value(1, 0)],
+          [3000, value(1, 30), value(1, 0)],
+          [4000, value(1, 90), value(1, 0)],
+        ]
+      )
+    )
+
+    chart.setAttribute("overlays", { highlight: { range: [2, 3] } })
+
+    const cache = createDimensionValueCache(chart, { period: "highlight" })
+
+    expect(cache.get("a", "arp", { period: "highlight" })).toBe(20)
+    expect(cache.get("b", "arp", { period: "highlight" })).toBe(0)
   })
 })

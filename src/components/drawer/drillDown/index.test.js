@@ -168,4 +168,38 @@ describe("DrillDown", () => {
     await waitFor(() => expect(screen.queryByText("Other node")).not.toBeInTheDocument())
     expect(screen.getByText("Billing")).toBeInTheDocument()
   })
+
+  it("collapses an expanded row on the second toggle and stores plain state", async () => {
+    const { chart, user } = renderWithChart(
+      <Box height={300}>
+        <DrillDown />
+      </Box>,
+      {
+        attributes: {
+          drawer: { action: "compare", tab: "window" },
+          drilldown: {
+            groupBy: ["node", "instance", "dimension"],
+            groupByLabel: [],
+            data: makeSearchWeightsResponse(),
+            loading: false,
+            error: null,
+            sortBy: [],
+            expanded: {},
+            search: "",
+            groupBySortBy: [],
+            groupByExpanded: {},
+          },
+        },
+      }
+    )
+
+    const toggle = () => screen.getAllByText("instances")[0]
+
+    await user.click(toggle())
+    await waitFor(() => expect(chart.getAttribute("drilldown.expanded")).not.toEqual({}))
+    expect(typeof chart.getAttribute("drilldown.expanded")).toBe("object")
+
+    await user.click(toggle())
+    await waitFor(() => expect(chart.getAttribute("drilldown.expanded")).toEqual({}))
+  })
 })

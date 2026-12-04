@@ -163,6 +163,14 @@ describe("modern line legend", () => {
     expect(screen.queryByTestId("chartLegendDimension")).not.toBeInTheDocument()
   })
 
+  it("caps the side table width by characters so wide charts do not stretch it", async () => {
+    await renderLine({ designFlavour: "modern", legendLayout: "table" })
+
+    expect(window.getComputedStyle(screen.getByTestId("modernLegend-table")).maxWidth).toBe(
+      "min(50%, 80ch)"
+    )
+  })
+
   it("reads the table at the clicked time when not hovering", async () => {
     const { chart } = await renderLine({ designFlavour: "modern", legendLayout: "table" })
     const [timestamp] = chart.getPayload().all[5]

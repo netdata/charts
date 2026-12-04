@@ -38,6 +38,57 @@ describe("calculations", () => {
       })
     })
 
+    it("totals only the given dimensions", () => {
+      const payload = {
+        labels: ["time", "cpu", "memory", "disk"],
+        dimensionIds: ["cpu", "memory", "disk"],
+        data: [
+          [1, 10, 20, 5],
+          [2, 30, 40, 7],
+        ],
+      }
+
+      expect(calculateStats(payload, null, ["cpu", "disk"])).toMatchObject({
+        min: 15,
+        avg: 26,
+        max: 37,
+        dimensions: 2,
+      })
+    })
+
+    it("matches dimensions by id rather than display name", () => {
+      const payload = {
+        labels: ["time", "Uplink", "Downlink"],
+        dimensionIds: ["eth0", "eth1"],
+        data: [
+          [1, 5, 100],
+          [2, 5, 200],
+        ],
+      }
+
+      expect(calculateStats(payload, null, ["eth0"])).toMatchObject({ avg: 5, dimensions: 1 })
+    })
+
+    it("includes no dimension for an empty selection", () => {
+      const payload = {
+        labels: ["time", "Uplink"],
+        dimensionIds: ["eth0"],
+        data: [[1, 5]],
+      }
+
+      expect(calculateStats(payload, null, [])).toBeNull()
+    })
+
+    it("includes every dimension when no selection is given", () => {
+      const payload = {
+        labels: ["time", "Uplink", "Downlink"],
+        dimensionIds: ["eth0", "eth1"],
+        data: [[1, 5, 7]],
+      }
+
+      expect(calculateStats(payload)).toMatchObject({ avg: 12, dimensions: 2 })
+    })
+
     it("filters data by highlight range", () => {
       const payload = {
         data: [

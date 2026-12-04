@@ -140,3 +140,9 @@ export const getChartDataRequestAttributes = (chart, attrs = {}) => ({
 export const errorCodesToMessage = {
   ErrAllNodesFailed: "All agents failed to return data",
 }
+
+export const parseWeightsResponse = response => {
+  if (!response.ok) throw new Error(`Weights request failed with status ${response.status}`)
+
+  return response.json()
+}

@@ -1,6 +1,6 @@
 import { screen, fireEvent } from "@testing-library/react"
 import "@testing-library/jest-dom"
-import { renderWithChart } from "@jest/testUtilities"
+import { makeTestChart, renderWithChart } from "@jest/testUtilities"
 import Compare from "./index"
 
 describe("Compare", () => {
@@ -66,7 +66,7 @@ describe("Compare", () => {
   it("renders comparison cards for each period", () => {
     renderCompare()
 
-    expect(screen.getByText("Selected timeframe")).toBeInTheDocument()
+    expect(screen.getByText("Window")).toBeInTheDocument()
     expect(screen.getByText("24 hours before")).toBeInTheDocument()
     expect(screen.getByText("7 days before")).toBeInTheDocument()
   })
@@ -259,6 +259,66 @@ describe("Compare", () => {
         drawer: { showAdvancedStats: true },
       })
 
+      expect(screen.queryByText("Volume")).not.toBeInTheDocument()
+    })
+  })
+
+  describe("mixed units", () => {
+    const rows = (percent, rate) => [
+      [1000, percent, rate],
+      [2000, percent, rate],
+    ]
+    const mixedPeriods = ["selected", "24h"].map((id, index) => ({
+      id,
+      label: id,
+      isBase: index === 0,
+      after: 1645459425,
+      before: 1645459485,
+      payload: {
+        data: rows(50 - index * 10, 524288 - index * 100000),
+        dimensionIds: ["pct", "rate"],
+        viewUpdateEvery: 1,
+      },
+      error: null,
+    }))
+
+    const renderMixed = selectedLegendDimensions => {
+      const { chart } = makeTestChart({
+        attributes: {
+          comparePeriods: mixedPeriods,
+          compareLoading: false,
+          compareError: null,
+          units: ["%", "By/s"],
+          desiredUnits: ["auto", "auto"],
+          viewDimensions: {
+            ids: ["pct", "rate"],
+            names: ["pct", "rate"],
+            units: ["%", "By/s"],
+            contexts: ["test.pct", "test.rate"],
+          },
+          dimensionIds: ["pct", "rate"],
+          selectedLegendDimensions,
+          drawer: { action: "compare", tab: "window", showAdvancedStats: true },
+        },
+      })
+      chart.updateDimensions()
+      renderWithChart(<Compare />, { chart })
+    }
+
+    it("formats with the unit of the only compared dimension", () => {
+      renderMixed(["rate"])
+
+      const units = screen.getAllByTestId("comparison-stat-unit").map(node => node.textContent)
+
+      expect(units.join(" ")).not.toContain("%")
+      expect(units.some(unit => /B/.test(unit))).toBe(true)
+      expect(screen.getAllByText("Volume").length).toBeGreaterThan(0)
+    })
+
+    it("shows no unit and no volume when the compared dimensions differ in unit", () => {
+      renderMixed(["pct", "rate"])
+
+      expect(screen.queryAllByTestId("comparison-stat-unit")).toHaveLength(0)
       expect(screen.queryByText("Volume")).not.toBeInTheDocument()
     })
   })

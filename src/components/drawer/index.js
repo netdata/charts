@@ -1,12 +1,13 @@
 import { useMemo } from "react"
 import { Flex } from "@netdata/netdata-ui"
-import { useAttributeValue } from "@/components/provider"
+import { useAttributeValue, useDrawerAction, useIsModern } from "@/components/provider"
 import Header from "./header"
 import Dimensions from "./dimensions"
 import DrillDown from "./drillDown"
 import Compare from "./compare"
 import Correlate from "./correlate"
 import { actions } from "./constants"
+import ModernDrawer from "./modern"
 
 const componentsByAction = {
   [actions.values]: Dimensions,
@@ -15,9 +16,9 @@ const componentsByAction = {
   [actions.correlate]: Correlate,
 }
 
-const Drawer = () => {
+const ClassicDrawer = () => {
   const expandedHeight = useAttributeValue("expandedHeight")
-  const action = useAttributeValue("drawer.action")
+  const action = useDrawerAction()
   const hasManagedOverflow =
     action === actions.values || action === actions.drillDown || action === actions.correlate
 
@@ -47,5 +48,7 @@ const Drawer = () => {
     </Flex>
   )
 }
+
+const Drawer = () => (useIsModern() ? <ModernDrawer /> : <ClassicDrawer />)
 
 export default Drawer

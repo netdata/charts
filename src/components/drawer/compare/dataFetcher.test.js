@@ -7,6 +7,7 @@ import {
 } from "./dataFetcher"
 import { calculateStats, extractDimensionValues } from "./calculations"
 import { makeTestChart } from "@jest/testUtilities"
+import { makePayload, makeWave } from "../../../../fixtures/makeWavePayload"
 
 const customPeriods = [
   { id: "24h", label: "24 hours before", offsetSeconds: 86400 },
@@ -64,7 +65,7 @@ describe("dataFetcher", () => {
       expect(getComparisonPeriods({ after: 1000, before: 2000 }, customPeriods)).toEqual([
         {
           id: "selected",
-          label: "Selected timeframe",
+          label: "Window",
           after: 1000,
           before: 2000,
           isBase: true,
@@ -80,6 +81,26 @@ describe("dataFetcher", () => {
           before: 2000 - 604800,
         },
       ])
+    })
+  })
+
+  describe("getMainPeriodPayload", () => {
+    it("carries the main chart's ordered dimension ids", async () => {
+      const loaded = new Promise(resolve => chart.once("successFetch", resolve))
+      chart.doneFetch(
+        makePayload({
+          context: "net.net",
+          title: "Traffic",
+          unit: "kilobits/s",
+          dimensions: [
+            { id: "eth0", name: "Uplink", values: makeWave({ center: 5, amplitude: 0 }) },
+            { id: "eth1", name: "Downlink", values: makeWave({ center: 9, amplitude: 0 }) },
+          ],
+        })
+      )
+      await loaded
+
+      expect(getMainPeriodPayload(chart).dimensionIds).toEqual(["eth0", "eth1"])
     })
   })
 
@@ -99,6 +120,7 @@ describe("dataFetcher", () => {
 
       expect(result).toEqual({
         labels: ["time", "cpu", "memory", "ANOMALY_RATE", "ANNOTATIONS"],
+        dimensionIds: ["cpu", "memory"],
         data: [
           [1000, 51, 31, null, null],
           [2000, 61, 41, null, null],
@@ -120,6 +142,30 @@ describe("dataFetcher", () => {
         [1000, null, null, null],
         [2000, 10, null, null],
       ])
+    })
+
+    it("keeps the ordered dimension ids apart from the display labels", () => {
+      const result = normalizeComparisonPayload(
+        makePayload({
+          context: "net.net",
+          title: "Traffic",
+          unit: "kilobits/s",
+          dimensions: [
+            { id: "eth0", name: "Uplink", values: makeWave({ center: 5, amplitude: 0 }) },
+            { id: "eth1", name: "Downlink", values: makeWave({ center: 9, amplitude: 0 }) },
+          ],
+        })
+      )
+
+      expect(result.dimensionIds).toEqual(["eth0", "eth1"])
+      expect(calculateStats(result, null, ["eth0"]).avg).toBeCloseTo(5)
+    })
+
+    it("rejects dimension ids that do not match the data columns", () => {
+      const rawPayload = makeRawPayload()
+      rawPayload.view.dimensions = { ids: ["cpu", "memory"] }
+
+      expect(() => normalizeComparisonPayload(rawPayload)).toThrow("Invalid comparison response")
     })
 
     it("rejects malformed responses instead of treating them as empty data", () => {

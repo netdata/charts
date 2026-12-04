@@ -1,10 +1,11 @@
-import { useCallback, useLayoutEffect, useMemo, useRef } from "react"
+import { useCallback, useMemo, useRef } from "react"
 import { Flex, Table, Text, TextBig } from "@netdata/netdata-ui"
-import { useChart, useAttributeValue } from "@/components/provider/selectors"
+import { useChart, useAttribute, useAttributeValue } from "@/components/provider/selectors"
 import useData from "./useData"
 import updateDrilldownGroupBy from "./updateGroupBy"
 import GroupBy from "@/components/filterToolbox/groupBy"
 import { flattenTree, matchesSearch, normalizeSearch } from "@/components/drawer/search"
+import useSearchFocus from "@/components/drawer/useSearchFocus"
 import {
   labelColumn,
   contributionColumn,
@@ -33,12 +34,10 @@ const DrillDown = () => {
   const chart = useChart()
   const { hierarchicalData, loading, error, groupedBy } = useData()
 
-  const expanded = useAttributeValue("drilldown.expanded", {})
+  const [expanded, onExpandedChange] = useAttribute("drilldown.expanded")
   const sortBy = useAttributeValue("drilldown.sortBy", [])
   const search = useAttributeValue("drilldown.search", "")
   const tableRef = useRef(null)
-  const containerRef = useRef(null)
-  const restoreSearchFocusRef = useRef(false)
 
   const columns = useMemo(
     () => [
@@ -52,25 +51,19 @@ const DrillDown = () => {
     [groupedBy]
   )
 
-  const onExpandedChange = useCallback(
-    expandedState => chart.updateAttribute("drilldown.expanded", expandedState),
-    [chart]
-  )
-
   const onSortByChange = useCallback(
     sortState => chart.updateAttribute("drilldown.sortBy", sortState),
     [chart]
   )
+  const searching = Boolean(normalizeSearch(search))
+  const { containerRef, preserveSearchFocus } = useSearchFocus(searching)
   const onSearch = useCallback(
     query => {
-      restoreSearchFocusRef.current =
-        containerRef.current?.querySelector('[data-testid="table-global-search-filter"]') ===
-        document.activeElement
+      preserveSearchFocus()
       chart.updateAttribute("drilldown.search", query)
     },
-    [chart]
+    [chart, preserveSearchFocus]
   )
-  const searching = Boolean(normalizeSearch(search))
   const searchableData = useMemo(() => flattenTree(hierarchicalData), [hierarchicalData])
   const displayData = useMemo(
     () =>
@@ -84,17 +77,6 @@ const DrillDown = () => {
     [displayData]
   )
   const virtualizeOptions = useMemo(() => ({ overscan: 1, getItemKey }), [getItemKey])
-
-  useLayoutEffect(() => {
-    if (!restoreSearchFocusRef.current) return
-
-    const input = containerRef.current?.querySelector(
-      '[data-testid="table-global-search-filter"]'
-    )
-    input?.focus()
-    input?.setSelectionRange(input.value.length, input.value.length)
-    restoreSearchFocusRef.current = false
-  }, [searching])
 
   if (error) {
     return (
@@ -115,12 +97,8 @@ const DrillDown = () => {
   if (!loading && (!hierarchicalData || hierarchicalData.length === 0)) {
     return (
       <Flex padding={[3]} justifyContent="center" alignItems="center" column gap={2}>
-        <TextBig color="textLite">
-          No data available for the selected time range
-        </TextBig>
-        <Text color="textLite">
-          Try adjusting the time range or chart settings
-        </Text>
+        <TextBig color="textLite">No data available for the selected time range</TextBig>
+        <Text color="textLite">Try adjusting the time range or chart settings</Text>
       </Flex>
     )
   }

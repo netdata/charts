@@ -222,4 +222,27 @@ describe("CorrelationTable", () => {
     expect(screen.getByText(/Billing • target\.context/)).toBeInTheDocument()
     expect(screen.queryByText(/Target node/)).not.toBeInTheDocument()
   })
+  it("shows Correlation and Change with the shared modern formatting", async () => {
+    const data = [
+      {
+        rowId: JSON.stringify(["context", 0]),
+        kind: "context",
+        context: "context-0",
+        contextName: "Context 0",
+        minWeight: 0.005,
+        count: 1,
+        children: [makeDimension(0, 0, { correlationWeight: 0.012, percentChange: -5.04 })],
+      },
+    ]
+    renderWithChart(
+      <Box height="400px">
+        <CorrelationTable data={data} />
+      </Box>,
+      { attributes: { locale: "de-DE", correlate: { search: "Dimension" } } }
+    )
+
+    await waitFor(() => expect(screen.getByText("Dimension 0-0")).toBeInTheDocument())
+    expect(screen.getByText("98,8%")).toBeInTheDocument()
+    expect(screen.getByText("\u22125,0%")).toBeInTheDocument()
+  })
 })

@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react"
-import { useChart, useAttributeValue } from "@/components/provider"
+import { useChart, useAttributeValue, useDrawerAction } from "@/components/provider"
 import { fetchChartWeights } from "@/sdk/makeChart/api"
 import { transformWeightsData, buildHierarchicalTree } from "./dataTransformer"
 
@@ -38,12 +38,13 @@ export default () => {
   const error = useAttributeValue("drilldown.error")
   const groupBy = useAttributeValue("drilldown.groupBy", ["node", "instance", "dimension"])
   const groupByLabel = useAttributeValue("drilldown.groupByLabel", [])
-  const drawerAction = useAttributeValue("drawer.action")
+  const drawerAction = useDrawerAction()
   const drawerTab = useAttributeValue("drawer.tab")
   const after = useAttributeValue("after")
   const before = useAttributeValue("before")
   const overlays = useAttributeValue("overlays")
   const nodesById = useAttributeValue("nodesById")
+  const abs = useAttributeValue("abs")
 
   const { hierarchicalData, groupedBy } = useMemo(() => {
     if (!rawData?.result) return { hierarchicalData: [], groupedBy: groupBy }
@@ -54,10 +55,10 @@ export default () => {
     const flatData = transformWeightsData(rawData, responseGroupBy, chart)
     const hierarchicalData = buildHierarchicalTree(flatData, groupedBy)
     return { hierarchicalData, groupedBy }
-  }, [rawData, groupBy, chart, nodesById])
+  }, [rawData, groupBy, chart, nodesById, abs])
 
   useEffect(() => {
-    if (drawerAction !== "drillDown") return
+    if (drawerAction !== "drillDown" && drawerAction !== "overview") return
     if (!chart) return
 
     const abortController = new AbortController()
