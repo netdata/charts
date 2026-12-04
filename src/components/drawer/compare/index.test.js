@@ -2,6 +2,15 @@ import { screen, fireEvent } from "@testing-library/react"
 import "@testing-library/jest-dom"
 import { makeTestChart, renderWithChart } from "@jest/testUtilities"
 import Compare from "./index"
+import { getCompareRequestKey } from "./dataFetcher"
+
+const makeCompareChart = options => {
+  const result = makeTestChart(options)
+  result.chart.updateAttribute("compareKey", getCompareRequestKey(result.chart))
+  return result
+}
+
+const renderKeyed = (ui, options) => renderWithChart(ui, { chart: makeCompareChart(options).chart })
 
 describe("Compare", () => {
   const periods = [
@@ -52,7 +61,7 @@ describe("Compare", () => {
   }
 
   const renderCompare = (attributes = {}) =>
-    renderWithChart(<Compare />, {
+    renderKeyed(<Compare />, {
       attributes: {
         ...defaultAttributes,
         ...attributes,
@@ -283,7 +292,7 @@ describe("Compare", () => {
     }))
 
     const renderMixed = selectedLegendDimensions => {
-      const { chart } = makeTestChart({
+      const { chart } = makeCompareChart({
         attributes: {
           comparePeriods: mixedPeriods,
           compareLoading: false,

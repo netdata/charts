@@ -6,34 +6,19 @@ import {
   useForceUpdate,
   useImmediateListener,
 } from "@/components/provider"
-import { fetchChartWeights, getChartWeightsPayload } from "@/sdk/makeChart/api"
+import { fetchChartWeights } from "@/sdk/makeChart/api"
+import { getWeightsRequestKey, weightsRequestAttributes } from "@/sdk/makeChart/api/weightsRequest"
 import { transformWeightsData, buildHierarchicalTree } from "./dataTransformer"
 
 const requestInputs = [
+  ...weightsRequestAttributes,
+  "drilldown.groupBy",
   "drilldown.groupByLabel",
   "drawer.tab",
   "overlays",
-  "after",
-  "before",
-  "context",
-  "labelsScope",
-  "nodes",
-  "selectedNodes",
-  "selectedInstances",
-  "selectedDimensions",
-  "selectedLabels",
-  "selectedNodeLabelsFilter",
-  "aggregationMethod",
-  "groupingMethod",
-  "groupingTime",
-  "points",
-  "containerWidth",
-  "pixelsPerPoint",
-  "host",
-  "agent",
 ]
 
-const getRequest = chart => {
+export const getDrillDownRequest = chart => {
   const groupBy = chart.getAttribute("drilldown.groupBy", ["node", "instance", "dimension"])
   const groupByLabel = chart.getAttribute("drilldown.groupByLabel", [])
   const drawerTab = chart.getAttribute("drawer.tab")
@@ -54,21 +39,17 @@ const getRequest = chart => {
     attrs.baselineBefore = highlightBefore
   }
 
-  const { host, agent } = chart.getAttributes()
-  return {
-    attrs,
-    key: JSON.stringify({ host, agent: !!agent, payload: getChartWeightsPayload(chart, attrs) }),
-  }
+  return { attrs, key: getWeightsRequestKey(chart, attrs) }
 }
 
-const fetch = async (chart, { attrs, signal }) => {
+const fetch = async (chart, { attrs, key, signal }) => {
   chart.updateAttribute("drilldown.loading", true)
   chart.updateAttribute("drilldown.error", null)
 
   const weightsResponse = await fetchChartWeights(chart, { attrs, signal })
 
   if (!signal.aborted) {
-    chart.updateAttribute("drilldown.data", weightsResponse)
+    chart.updateAttributes({ "drilldown.data": weightsResponse, "drilldown.dataKey": key })
     chart.updateAttribute("drilldown.loading", false)
   }
 
@@ -77,7 +58,8 @@ const fetch = async (chart, { attrs, signal }) => {
 
 export default () => {
   const chart = useChart()
-  const rawData = useAttributeValue("drilldown.data")
+  const data = useAttributeValue("drilldown.data")
+  const dataKey = useAttributeValue("drilldown.dataKey")
   const loading = useAttributeValue("drilldown.loading", false)
   const error = useAttributeValue("drilldown.error")
   const groupBy = useAttributeValue("drilldown.groupBy", ["node", "instance", "dimension"])
@@ -88,7 +70,9 @@ export default () => {
   const forceUpdate = useForceUpdate()
   useImmediateListener(() => chart.onAttributesChange(requestInputs, forceUpdate), [chart])
 
-  const requestKey = chart ? getRequest(chart).key : null
+  const request = chart ? getDrillDownRequest(chart) : null
+  const requestKey = request?.key ?? null
+  const rawData = dataKey === requestKey ? data : null
 
   const { hierarchicalData, groupedBy } = useMemo(() => {
     if (!rawData?.result) return { hierarchicalData: [], groupedBy: groupBy }
@@ -109,7 +93,7 @@ export default () => {
 
     const fetchData = async () => {
       try {
-        await fetch(chart, { attrs: getRequest(chart).attrs, signal: abortController.signal })
+        await fetch(chart, { ...request, signal: abortController.signal })
       } catch (err) {
         if (err.name === "AbortError" || abortController.signal.aborted) return
         chart.updateAttribute(
@@ -127,5 +111,5 @@ export default () => {
     }
   }, [drawerAction, requestKey])
 
-  return { hierarchicalData, loading, error, groupedBy }
+  return { hierarchicalData, loading: loading || (!!data && !rawData && !error), error, groupedBy }
 }

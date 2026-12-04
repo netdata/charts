@@ -360,6 +360,22 @@ describe("useData requests", () => {
     })
   })
 
+  it("scans ks2 again when a chart type change resizes the points", async () => {
+    await withCountedRequests(async (urls, getWeights) => {
+      const chart = makeScanChart({ containerWidth: 800, chartType: "line" }, getWeights)
+      chart.updateAttribute("correlate.method", "ks2")
+      renderWithChart(<Probe />, { chart })
+      await waitFor(() => expect(screen.getByTestId("probe")).toHaveTextContent("idle:1"))
+
+      act(() => chart.updateAttribute("chartType", "stackedBar"))
+
+      await waitFor(() => expect(urls).toHaveLength(2))
+      const firstPoints = Number(new URLSearchParams(urls[0].split("?")[1]).get("points"))
+      const secondPoints = Number(new URLSearchParams(urls[1].split("?")[1]).get("points"))
+      expect(secondPoints).toBeLessThan(firstPoints)
+    })
+  })
+
   it("scans again for another host and never shows the previous host's rows", async () => {
     let releaseB
     const { urls, getWeights } = makeWeightsRecorder(url => {

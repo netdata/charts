@@ -245,7 +245,7 @@ describe("Expanded view summary", () => {
         attributes: {
           units,
           desiredUnits: units.map(() => "auto"),
-          viewDimensions: { ids, names: ids, units, contexts: ids },
+          viewDimensions: { grouped: ["dimension"], ids, names: ids, units, contexts: ids },
           dimensionIds: ids,
         },
       })
@@ -264,6 +264,24 @@ describe("Expanded view summary", () => {
 
       expect(getTopContributors(tree, 3, ["dimension"], chart())).toEqual([])
       expect(contributorsMixUnits(tree, chart())).toBe(true)
+    })
+
+    it("lists none on a chart grouped by dimension and node", () => {
+      const ids = ["reads,node-a", "latency,node-a"]
+      const units = ["MiB/s", "ms"]
+      const { chart: grouped } = makeTestChart({
+        attributes: {
+          units,
+          desiredUnits: units.map(() => "auto"),
+          viewDimensions: { grouped: ["dimension", "node"], ids, names: ids, units, contexts: ids },
+          dimensionIds: ids,
+        },
+      })
+      grouped.updateDimensions()
+      const tree = [leaf("reads", 10), leaf("latency", 200)]
+
+      expect(getTopContributors(tree, 3, ["dimension"], grouped)).toEqual([])
+      expect(contributorsMixUnits(tree, grouped)).toBe(true)
     })
 
     it("lists candidates that share a unit", () => {

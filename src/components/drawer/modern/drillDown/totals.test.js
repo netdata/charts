@@ -11,6 +11,7 @@ const mixedUnitsChart = () => {
       units: ["%", "By/s", "By/s"],
       desiredUnits: ["auto", "auto", "auto"],
       viewDimensions: {
+        grouped: ["dimension"],
         ids: ["pct", "rate", "rate2"],
         names: ["pct", "rate", "rate2"],
         units: ["%", "By/s", "By/s"],
@@ -150,7 +151,7 @@ describe("withTotals", () => {
         nm: "swing,node-1",
         v: [
           [7, 7, 7, 7, 1],
-          [-8, -1, 6, -3, 3, 0],
+          [-8, -1, 6, -4, 4, 0],
         ],
       }
       const [node] = withTotals(
@@ -179,6 +180,80 @@ describe("withTotals", () => {
     const [group] = withTotals([{ id: "node", timeframe: {}, children: [leaf("a", 2)] }])
 
     expect(group.children[0].timeframe).toEqual(leaf("a", 2).timeframe)
+  })
+
+  describe("on a chart grouped by more than the dimension", () => {
+    const groupedChart = ({ grouped, ids, units }) => {
+      const { chart } = makeTestChart({
+        attributes: {
+          units: [...new Set(units)],
+          desiredUnits: units.map(() => "auto"),
+          viewDimensions: { grouped, ids, names: ids, units, contexts: ids.map(() => "disk") },
+          dimensionIds: ids,
+        },
+      })
+      chart.updateDimensions()
+      return chart
+    }
+    const group = children => [{ id: "node-a", timeframe: {}, children }]
+
+    it("has no total for members in different units", () => {
+      const chart = groupedChart({
+        grouped: ["dimension", "node"],
+        ids: ["reads,node-a", "latency,node-a"],
+        units: ["MiB/s", "ms"],
+      })
+      const [node] = withTotals(
+        group([dimensionLeaf("reads", 10), dimensionLeaf("latency", 200)]),
+        chart
+      )
+
+      expect(node.timeframe.avg).toBeNull()
+      expect(node.mixedUnits).toBe(true)
+    })
+
+    it("totals members that share a unit and names a series that carries it", () => {
+      const chart = groupedChart({
+        grouped: ["dimension", "node"],
+        ids: ["reads,node-a", "writes,node-a", "latency,node-a"],
+        units: ["MiB/s", "MiB/s", "ms"],
+      })
+      const [node] = withTotals(
+        group([dimensionLeaf("reads", 10), dimensionLeaf("writes", 5)]),
+        chart
+      )
+
+      expect(node.timeframe.avg).toBe(15)
+      expect(node.mixedUnits).toBeFalsy()
+      expect(chart.getDimensionUnit(node.unitDimensionId)).toBe("MiB/s")
+    })
+
+    it("has no total when the chart's grouping cannot tell the members' units", () => {
+      const chart = groupedChart({
+        grouped: ["node"],
+        ids: ["node-a", "node-b"],
+        units: ["MiB/s", "ms"],
+      })
+      const [node] = withTotals(
+        group([dimensionLeaf("reads", 10), dimensionLeaf("latency", 200)]),
+        chart
+      )
+
+      expect(node.timeframe.avg).toBeNull()
+      expect(node.mixedUnits).toBe(true)
+    })
+
+    it("totals members of a chart whose series all share one unit", () => {
+      const chart = groupedChart({
+        grouped: ["node"],
+        ids: ["node-a", "node-b"],
+        units: ["MiB/s", "MiB/s"],
+      })
+      const [node] = withTotals(group([leaf("a", 10), leaf("b", 5)]), chart)
+
+      expect(node.timeframe.avg).toBe(15)
+      expect(node.mixedUnits).toBeFalsy()
+    })
   })
 
   describe("with members in different units", () => {

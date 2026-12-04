@@ -249,7 +249,7 @@ describe("dataTransformer", () => {
         expect(item.timeframe.crossesZero).toBeUndefined()
       })
 
-      it("cannot derive the absolute min, average and sum of three or more mixed samples", () => {
+      it("derives the absolute statistics of three samples like -8, -1 and 6", () => {
         const { chart: absChart } = makeTestChart({ attributes: { abs: true } })
         const mixed = {
           id: "mixed",
@@ -261,12 +261,50 @@ describe("dataTransformer", () => {
         }
         const [item] = transformWeightsData({ result: [mixed] }, ["dimension"], absChart)
 
+        expect(item.timeframe).toMatchObject({ min: 1, avg: 5, max: 8, sum: 15, count: 3 })
+        expect(item.timeframe.crossesZero).toBeUndefined()
+      })
+
+      it("cannot derive the absolute min, average and sum of four or more mixed samples", () => {
+        const { chart: absChart } = makeTestChart({ attributes: { abs: true } })
+        const mixed = {
+          id: "mixed",
+          nm: "mixed",
+          v: [
+            [7, 7, 7, 7, 1],
+            [-8, -1, 6, -4, 4, 0],
+          ],
+        }
+        const [item] = transformWeightsData({ result: [mixed] }, ["dimension"], absChart)
+
         expect(item.timeframe).toMatchObject({
           min: null,
           avg: null,
           max: 8,
           sum: null,
-          count: 3,
+          count: 4,
+          crossesZero: true,
+        })
+      })
+
+      it("cannot derive the absolute statistics of mixed samples without a count", () => {
+        const { chart: absChart } = makeTestChart({ attributes: { abs: true } })
+        const mixed = {
+          id: "mixed",
+          nm: "mixed",
+          v: [
+            [7, 7, 7, 7, 1],
+            [-8, -1, 6, -2],
+          ],
+        }
+        const [item] = transformWeightsData({ result: [mixed] }, ["dimension"], absChart)
+
+        expect(item.timeframe).toMatchObject({
+          min: null,
+          avg: null,
+          max: 8,
+          sum: null,
+          count: null,
           crossesZero: true,
         })
       })

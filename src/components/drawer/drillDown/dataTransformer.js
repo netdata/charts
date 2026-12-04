@@ -9,18 +9,30 @@ const sanitizeValue = value => {
 
 const absValue = value => (value === null ? null : Math.abs(value))
 
+const getSamples = ({ min, max, sum, count }) => {
+  if (count === 2) return [min, max]
+  if (count === 3 && sum !== null) return [min, max, sum - min - max]
+  return null
+}
+
 const toAbsStats = ({ min, max, avg, sum, count }) => {
   if (min === null || max === null)
     return { min: absValue(min), max: absValue(max), avg: absValue(avg), sum: absValue(sum) }
   if (min >= 0) return { min, max, avg, sum }
   if (max <= 0)
     return { min: Math.abs(max), max: Math.abs(min), avg: absValue(avg), sum: absValue(sum) }
-  const absMax = Math.max(-min, max)
-  if (count <= 2) {
-    const absMin = Math.min(-min, max)
-    return { min: absMin, max: absMax, avg: (absMin + absMax) / 2, sum: absMin + absMax }
+  const samples = getSamples({ min, max, sum, count })
+  if (!samples)
+    return { min: null, max: Math.max(-min, max), avg: null, sum: null, crossesZero: true }
+
+  const absSamples = samples.map(Math.abs)
+  const absSum = absSamples.reduce((total, value) => total + value, 0)
+  return {
+    min: Math.min(...absSamples),
+    max: Math.max(...absSamples),
+    avg: absSum / count,
+    sum: absSum,
   }
-  return { min: null, max: absMax, avg: null, sum: null, crossesZero: true }
 }
 
 const toTimeframe = (stats, abs) => {

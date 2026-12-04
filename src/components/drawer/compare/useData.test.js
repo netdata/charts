@@ -1,9 +1,20 @@
 import { act, renderHook, waitFor } from "@testing-library/react"
 import useData from "./useData"
 import { makeTestChart } from "@jest/testUtilities"
+import makeDefaultSDK from "@/makeDefaultSDK"
 import ChartProvider from "@/components/provider"
 import { makePayload, makeWave } from "../../../../fixtures/makeWavePayload"
-import { getMainPeriodPayload, normalizeComparisonPayload } from "./dataFetcher"
+import {
+  getCompareRequestKey,
+  getMainPeriodPayload,
+  normalizeComparisonPayload,
+} from "./dataFetcher"
+
+const makeCompareChart = options => {
+  const result = makeTestChart(options)
+  result.chart.updateAttribute("compareKey", getCompareRequestKey(result.chart))
+  return result
+}
 
 const periods = [
   {
@@ -46,7 +57,7 @@ describe("useData", () => {
   let wrapper
 
   beforeEach(() => {
-    chart = makeTestChart({
+    chart = makeCompareChart({
       attributes: {
         after: 1000,
         before: 2000,
@@ -191,7 +202,7 @@ describe("useData", () => {
       labels: ["time", "user", "system"],
       dimensionIds: ["user", "system"],
     })
-    const { chart } = makeTestChart({
+    const { chart } = makeCompareChart({
       attributes: {
         drawer: { action: "values" },
         comparePeriods: [
@@ -226,7 +237,7 @@ describe("useData", () => {
   it("recalculates totals when only the heatmap bucket unit changes the visible dimensions", () => {
     const ids = ["duration_1024", "duration_4194304"]
     const bucketPayload = data => ({ data, labels: ["time", ...ids], dimensionIds: ids })
-    const { chart } = makeTestChart({
+    const { chart } = makeCompareChart({
       attributes: {
         chartType: "heatmap",
         context: "prometheus.test.histogram",
@@ -273,7 +284,7 @@ describe("useData", () => {
       })
 
     const renderUplink = async () => {
-      const { chart } = makeTestChart({ attributes: { drawer: { action: "values" } } })
+      const { chart } = makeCompareChart({ attributes: { drawer: { action: "values" } } })
       chart.doneFetch(uplinkPayload())
       await waitFor(() => expect(chart.getVisibleDimensionIds()).toEqual(["eth0"]))
       chart.updateAttribute("comparePeriods", [
@@ -315,5 +326,69 @@ describe("useData", () => {
       { after: 1200, before: 1300 },
       { after: 1200 - 86400, before: 1300 - 86400 },
     ])
+  })
+
+  describe("after a host switch", () => {
+    const hostA = "http://agent-a:19999"
+    const hostB = "http://agent-b:19999"
+    const hostPayload = center =>
+      makePayload({
+        context: "system.cpu",
+        title: "CPU",
+        unit: "percentage",
+        dimensions: [{ id: "user", values: makeWave({ center, amplitude: 0, ripple: 0 }) }],
+      })
+
+    const makeHostChart = () => {
+      const held = []
+      let holding = true
+      const getChart = requestChart => {
+        if (requestChart.getAttribute("host") === hostA) return Promise.resolve(hostPayload(10))
+        if (!holding) return Promise.resolve(hostPayload(20))
+        return new Promise(resolve => held.push(() => resolve(hostPayload(20))))
+      }
+      const release = () => {
+        holding = false
+        held.splice(0).forEach(resolve => resolve())
+      }
+      const sdk = makeDefaultSDK({ attributes: { locale: "en-US" } })
+      const chart = sdk.makeChart({
+        getChart,
+        attributes: {
+          agent: true,
+          host: hostA,
+          after: -900,
+          before: 0,
+          contextScope: ["system.cpu"],
+          drawer: { action: "compare" },
+        },
+      })
+      sdk.appendChild(chart)
+      return { chart, held, release }
+    }
+
+    const averages = result => result.current.periods.map(({ stats }) => stats?.avg)
+
+    it("shows loading instead of the previous host's values until the new host answers", async () => {
+      const { chart, held, release } = makeHostChart()
+      await act(() => loadChart(chart))
+      const wrapper = ({ children }) => <ChartProvider chart={chart}>{children}</ChartProvider>
+      const { result } = renderHook(() => useData(), { wrapper })
+      await waitFor(() => expect(averages(result)).toEqual([10, 10, 10]))
+
+      act(() => {
+        chart.updateAttribute("host", hostB)
+        chart.fetch()
+      })
+      await waitFor(() => expect(held).toHaveLength(1))
+
+      expect(result.current.periods).toEqual([])
+      expect(result.current.loading).toBe(true)
+
+      await act(async () => release())
+
+      await waitFor(() => expect(averages(result)).toEqual([20, 20, 20]))
+      expect(result.current.loading).toBe(false)
+    })
   })
 })

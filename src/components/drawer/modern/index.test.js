@@ -5,6 +5,13 @@ import { makePayload, makeWave } from "../../../../fixtures/makeWavePayload"
 import Drawer from "../index"
 import { actions, tabs } from "../constants"
 import { getCorrelationRequest } from "../correlate/useData"
+import { getDrillDownRequest } from "../drillDown/useData"
+
+const setDrillDownData = (chart, data) =>
+  chart.updateAttributes({
+    "drilldown.data": data,
+    "drilldown.dataKey": getDrillDownRequest(chart).key,
+  })
 
 const payloadWith = rate =>
   makePayload({
@@ -269,7 +276,7 @@ describe("Modern drawer", () => {
       ],
     })
     await act(() =>
-      chart.updateAttribute("drilldown.data", {
+      setDrillDownData(chart, {
         request: { aggregations: { metrics: [{ group_by: ["dimension"] }] } },
         v_schema: { items: [{ name: "weight" }, { name: "timeframe" }] },
         result: [row("user", 75), row("system", 25)],
@@ -282,7 +289,7 @@ describe("Modern drawer", () => {
 
     await user.click(screen.getByRole("button", { name: "Jump to the peak" }))
     await act(() =>
-      chart.updateAttribute("drilldown.data", {
+      setDrillDownData(chart, {
         request: { aggregations: { metrics: [{ group_by: ["dimension"] }] } },
         v_schema: { items: [{ name: "weight" }, { name: "timeframe" }] },
         result: [row("user", 75), row("system", 25)],
@@ -305,7 +312,7 @@ describe("Modern drawer", () => {
       ],
     })
     await act(() =>
-      chart.updateAttribute("drilldown.data", {
+      setDrillDownData(chart, {
         request: { aggregations: { metrics: [{ group_by: ["dimension"] }] } },
         v_schema: { items: [{ name: "weight" }, { name: "timeframe" }] },
         result: [row("user"), row("system"), row("nice")],
@@ -345,7 +352,7 @@ describe("Modern drawer", () => {
       ],
     })
     await act(() =>
-      chart.updateAttribute("drilldown.data", {
+      setDrillDownData(chart, {
         request: { aggregations: { metrics: [{ group_by: ["dimension"] }] } },
         v_schema: { items: [{ name: "weight" }, { name: "timeframe" }] },
         result: [row("pct", 75), row("rate", 25)],

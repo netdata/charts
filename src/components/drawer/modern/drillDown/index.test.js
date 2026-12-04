@@ -7,6 +7,7 @@ import { makePayload, makeWave } from "../../../../../fixtures/makeWavePayload"
 import { getTopContributors } from "../summary"
 import { Line } from "@/components/line"
 import DrillDown from "./index"
+import { getDrillDownRequest } from "../../drillDown/useData"
 
 const row = (id, share, anomaly = 0) => ({
   id,
@@ -29,6 +30,7 @@ const renderDrillDown = async (attributes = {}) => {
       designFlavour: "modern",
       locale: "en-US",
       drawer: { action: "compare" },
+      viewDimensions: { grouped: ["dimension"], ids: ["user"], names: ["user"], units: [""] },
       ...attributes,
     },
   })
@@ -36,7 +38,13 @@ const renderDrillDown = async (attributes = {}) => {
   return { ...view, chart }
 }
 
-const setData = (chart, data) => act(() => chart.updateAttribute("drilldown.data", data))
+const setData = (chart, data) =>
+  act(() =>
+    chart.updateAttributes({
+      "drilldown.data": data,
+      "drilldown.dataKey": getDrillDownRequest(chart).key,
+    })
+  )
 
 describe("Modern drill down", () => {
   it("shows each row as a share of its siblings on a 0 to 100 meter", async () => {
@@ -121,6 +129,7 @@ describe("Modern drill down", () => {
         units: ["%", "By/s"],
         desiredUnits: ["auto", "auto"],
         viewDimensions: {
+          grouped: ["dimension"],
           ids: ["pct", "rate"],
           names: ["pct", "rate"],
           units: ["%", "By/s"],
@@ -158,6 +167,7 @@ describe("Modern drill down", () => {
         units,
         desiredUnits: units.map(() => "auto"),
         viewDimensions: {
+          grouped: ["dimension"],
           ids: ["pct", "rate"],
           names: ["pct", "rate"],
           units,

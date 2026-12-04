@@ -3,9 +3,11 @@ import {
   useChart,
   useAttributeValue,
   useDrawerAction,
+  useForceUpdate,
+  useImmediateListener,
   useVisibleDimensionIds,
 } from "@/components/provider"
-import { fetchComparisonData } from "./dataFetcher"
+import { compareRequestAttributes, fetchComparisonData, getCompareRequestKey } from "./dataFetcher"
 import { getComparedUnits, getSharedUnit } from "@/helpers/statistics"
 import { calculateStats, calculateComparisons, blankStats } from "./calculations"
 
@@ -13,8 +15,9 @@ export const mixedUnitsNote = "Select dimensions with the same unit to compare."
 
 export default () => {
   const chart = useChart()
-  const rawPeriods = useAttributeValue("comparePeriods")
-  const loading = useAttributeValue("compareLoading")
+  const storedPeriods = useAttributeValue("comparePeriods")
+  const storedKey = useAttributeValue("compareKey")
+  const compareLoading = useAttributeValue("compareLoading")
   const error = useAttributeValue("compareError")
 
   const drawerAction = useDrawerAction()
@@ -26,6 +29,16 @@ export default () => {
   const mainError = useAttributeValue("error")
   const visibleDimensionIds = useVisibleDimensionIds()
   const comparable = getSharedUnit(getComparedUnits(chart, visibleDimensionIds)) !== null
+
+  const forceUpdate = useForceUpdate()
+  useImmediateListener(
+    () => chart.onAttributesChange(compareRequestAttributes, forceUpdate),
+    [chart]
+  )
+
+  const current = storedKey === getCompareRequestKey(chart)
+  const rawPeriods = current ? storedPeriods : null
+  const loading = compareLoading || (!!storedPeriods?.length && !current && !error)
 
   const { periods, dimensionId, mixedUnits } = useMemo(() => {
     if (!rawPeriods?.length) return { periods: [], dimensionId: undefined, mixedUnits: false }

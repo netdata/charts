@@ -12,7 +12,7 @@ const unitsChart = units => {
     attributes: {
       units,
       desiredUnits: units.map(() => "auto"),
-      viewDimensions: { ids, names: ids, units, contexts: ids },
+      viewDimensions: { grouped: ["dimension"], ids, names: ids, units, contexts: ids },
       dimensionIds: ids,
     },
   })
@@ -84,6 +84,24 @@ describe("withShares", () => {
       expect(node.share).toBeNull()
       expect(node.children.map(({ share }) => share)).toEqual([75, 25])
       expect(node.children[0].mixedUnitSiblings).toBeFalsy()
+    })
+
+    it("gives no share to siblings of a chart grouped by dimension and node", () => {
+      const ids = ["reads,node-a", "latency,node-a"]
+      const units = ["MiB/s", "ms"]
+      const { chart: grouped } = makeTestChart({
+        attributes: {
+          units,
+          desiredUnits: units.map(() => "auto"),
+          viewDimensions: { grouped: ["dimension", "node"], ids, names: ids, units, contexts: ids },
+          dimensionIds: ids,
+        },
+      })
+      grouped.updateDimensions()
+
+      const rows = withShares([dimension("reads", 10), dimension("latency", 200)], grouped)
+
+      expect(rows.map(({ share }) => share)).toEqual([null, null])
     })
 
     it("gives a lone row its whole share", () => {

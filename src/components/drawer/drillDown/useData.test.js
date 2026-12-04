@@ -1,6 +1,6 @@
 import { act, waitFor } from "@testing-library/react"
 import { renderHookWithChart } from "@jest/testUtilities"
-import useData from "./useData"
+import useData, { getDrillDownRequest } from "./useData"
 
 const weights = {
   request: { aggregations: { metrics: [{ group_by: ["dimension"] }] } },
@@ -19,8 +19,14 @@ const weights = {
 describe("drill down useData", () => {
   it("follows the chart's abs setting when it changes", () => {
     const { result, chart } = renderHookWithChart(() => useData(), {
-      attributes: { abs: true, drilldown: { data: weights } },
+      attributes: { abs: true },
     })
+    act(() =>
+      chart.updateAttributes({
+        "drilldown.data": weights,
+        "drilldown.dataKey": getDrillDownRequest(chart).key,
+      })
+    )
 
     expect(result.current.hierarchicalData[0].timeframe.avg).toBe(2.94)
 
@@ -71,6 +77,35 @@ describe("drill down useData", () => {
       act(() => chart.updateAttribute(name, value))
 
       expect(calls).toHaveLength(2)
+    })
+
+    it.each([
+      ["contextScope", ["disk.io"]],
+      ["selectedContexts", ["disk.io"]],
+      ["dimensionsScope", ["reads"]],
+    ])("fetches again when %s changes", (name, value) => {
+      const { calls, chart } = setup()
+
+      act(() => chart.updateAttribute(name, value))
+
+      expect(calls).toHaveLength(2)
+    })
+
+    it("shows none of the previous host's rows while the new host's request is pending", async () => {
+      const { calls, chart, result } = setup({ host: "https://host-a" })
+
+      await act(async () => calls[0].resolve(weights))
+      expect(result.current.hierarchicalData).toHaveLength(1)
+
+      act(() => chart.updateAttribute("host", "https://host-b"))
+
+      expect(calls).toHaveLength(2)
+      expect(result.current.hierarchicalData).toEqual([])
+      expect(result.current.loading).toBe(true)
+
+      await act(async () => calls[1].resolve(weights))
+      expect(result.current.hierarchicalData).toHaveLength(1)
+      expect(result.current.loading).toBe(false)
     })
 
     it("does not fetch again for a tab switch that sends the same request", () => {

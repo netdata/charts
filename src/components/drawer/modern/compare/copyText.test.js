@@ -3,11 +3,20 @@ import "@testing-library/jest-dom"
 import { makeTestChart, renderWithChart } from "@jest/testUtilities"
 import Compare from "./index"
 import { getCompareText } from "./copyText"
+import { getCompareRequestKey } from "../../compare/dataFetcher"
+
+const makeCompareChart = options => {
+  const result = makeTestChart(options)
+  result.chart.updateAttribute("compareKey", getCompareRequestKey(result.chart))
+  return result
+}
+
+const renderKeyed = (ui, options) => renderWithChart(ui, { chart: makeCompareChart(options).chart })
 
 const stats = (min, avg, max) => ({ min, avg, max })
 
 const makeChart = () =>
-  makeTestChart({
+  makeCompareChart({
     attributes: { designFlavour: "modern", locale: "en-US", units: ["By"], desiredUnits: ["auto"] },
   }).chart
 
@@ -85,7 +94,7 @@ const comparePeriods = [
 ]
 
 const renderCompare = () =>
-  renderWithChart(<Compare />, {
+  renderKeyed(<Compare />, {
     attributes: {
       designFlavour: "modern",
       locale: "en-US",

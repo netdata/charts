@@ -5,6 +5,15 @@ import { makeTestChart, renderWithChart } from "@jest/testUtilities"
 import { definitions } from "../explain"
 import Compare from "./index"
 import Overview from "../overview"
+import { getCompareRequestKey } from "../../compare/dataFetcher"
+
+const makeCompareChart = options => {
+  const result = makeTestChart(options)
+  result.chart.updateAttribute("compareKey", getCompareRequestKey(result.chart))
+  return result
+}
+
+const renderKeyed = (ui, options) => renderWithChart(ui, { chart: makeCompareChart(options).chart })
 
 const datedRange = (chart, after, before) => {
   const moment = seconds => {
@@ -78,7 +87,7 @@ const focusTooltip = target => {
 }
 
 const renderCompare = (attributes = {}) =>
-  renderWithChart(<Compare />, {
+  renderKeyed(<Compare />, {
     attributes: {
       designFlavour: "modern",
       locale: "en-US",
@@ -159,7 +168,7 @@ describe("Modern compare", () => {
   })
 
   it("shows the same change in the overview and in the compare tab", async () => {
-    const { chart } = renderWithChart(
+    const { chart } = renderKeyed(
       <>
         <Overview />
         <Compare />
@@ -191,7 +200,7 @@ describe("Modern compare", () => {
   })
 
   it("says in words what the overview change measures and which values it compares", async () => {
-    const { chart } = renderWithChart(<Overview />, {
+    const { chart } = renderKeyed(<Overview />, {
       attributes: {
         designFlavour: "modern",
         locale: "en-US",
@@ -215,7 +224,7 @@ describe("Modern compare", () => {
   })
 
   it("says n/a in the overview when the earlier period was zero", async () => {
-    const { chart } = renderWithChart(<Overview />, {
+    const { chart } = renderKeyed(<Overview />, {
       attributes: {
         designFlavour: "modern",
         locale: "en-US",
@@ -375,7 +384,7 @@ describe("Modern compare", () => {
 
     it("shows the same unit in the cell and in the change explanation", async () => {
       jest.useFakeTimers()
-      const { chart } = makeTestChart({
+      const { chart } = makeCompareChart({
         attributes: {
           designFlavour: "modern",
           locale: "en-US",
@@ -429,7 +438,7 @@ describe("Modern compare", () => {
     ]
 
     const renderMixed = visibleDimensionIds => {
-      const { chart } = makeTestChart({
+      const { chart } = makeCompareChart({
         attributes: {
           designFlavour: "modern",
           locale: "en-US",
@@ -529,7 +538,7 @@ describe("Modern compare", () => {
     ]
 
     const renderOverview = attributes =>
-      renderWithChart(<Overview />, {
+      renderKeyed(<Overview />, {
         attributes: {
           designFlavour: "modern",
           locale: "en-US",

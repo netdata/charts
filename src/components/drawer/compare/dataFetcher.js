@@ -1,7 +1,46 @@
+import pick from "lodash/pick"
 import { getPointValue } from "@/sdk/makeChart/getPointValue"
+import { getPayloadDimensionIds } from "../payloadDimensionIds"
 
 const comparisonRequests = new WeakMap()
 const syntheticLabels = ["ANOMALY_RATE", "ANNOTATIONS"]
+
+const fetchKeyAttributes = [
+  "after",
+  "before",
+  "points",
+  "selectedContexts",
+  "context",
+  "nodesScope",
+  "contextScope",
+  "labelsScope",
+  "selectedInstances",
+  "selectedDimensions",
+  "selectedLabels",
+  "aggregationMethod",
+  "groupBy",
+  "groupByLabel",
+  "postGroupBy",
+  "postGroupByLabel",
+  "postAggregationMethod",
+  "showPostAggregations",
+  "agent",
+  "host",
+  "nulls2zero",
+]
+
+export const compareRequestAttributes = [
+  ...fetchKeyAttributes,
+  "selectedNodes",
+  "selectedNodeLabelsFilter",
+  "nodesById",
+]
+
+export const getCompareRequestKey = chart =>
+  JSON.stringify({
+    ...pick(chart.getAttributes(), fetchKeyAttributes),
+    selectedNodes: chart.getFilteredNodeIds(),
+  })
 
 export const getCurrentTimeRange = chart => {
   const [after, before] = chart.getDateWindow()
@@ -47,9 +86,8 @@ export const normalizeComparisonPayload = rawPayload => {
     throw new Error("Invalid comparison response")
 
   const labels = result.labels
-  const dimensionIds = view?.dimensions?.ids ?? labels.slice(1)
-  if (!Array.isArray(dimensionIds) || dimensionIds.length !== labels.length - 1)
-    throw new Error("Invalid comparison response")
+  const dimensionIds = getPayloadDimensionIds(rawPayload)
+  if (!dimensionIds) throw new Error("Invalid comparison response")
 
   const missingSyntheticLabels = syntheticLabels.filter(label => !labels.includes(label))
   const data = result.data.map(row => {
@@ -84,7 +122,8 @@ export const getMainPeriodPayload = chart => {
   }
 }
 
-const isSameBatch = (request, sourcePayload, viewUpdateEvery, periodsKey) =>
+const isSameBatch = (request, { sourcePayload, viewUpdateEvery, periodsKey, requestKey }) =>
+  request?.requestKey === requestKey &&
   request?.sourcePayload === sourcePayload &&
   request.viewUpdateEvery === viewUpdateEvery &&
   request.periodsKey === periodsKey
@@ -125,21 +164,19 @@ export const fetchComparisonData = chart => {
     getCurrentTimeRange(chart),
     chart.getAttribute("customPeriods", [])
   )
-  const periodsKey = JSON.stringify(periods)
+  const batch = {
+    sourcePayload,
+    viewUpdateEvery,
+    periodsKey: JSON.stringify(periods),
+    requestKey: getCompareRequestKey(chart),
+  }
   const activeRequest = comparisonRequests.get(chart)
 
-  if (isSameBatch(activeRequest, sourcePayload, viewUpdateEvery, periodsKey))
-    return activeRequest.promise
+  if (isSameBatch(activeRequest, batch)) return activeRequest.promise
   activeRequest?.controller.abort()
 
   const controller = new AbortController()
-  const request = {
-    controller,
-    sourcePayload,
-    viewUpdateEvery,
-    periodsKey,
-    promise: null,
-  }
+  const request = { ...batch, controller, promise: null }
 
   chart.updateAttribute("compareLoading", true)
   chart.updateAttribute("compareError", null)
@@ -158,7 +195,7 @@ export const fetchComparisonData = chart => {
       ]
 
       if (comparisonRequests.get(chart) === request) {
-        chart.updateAttribute("comparePeriods", results)
+        chart.updateAttributes({ comparePeriods: results, compareKey: request.requestKey })
         chart.updateAttribute("compareLoading", false)
       }
 

@@ -182,6 +182,18 @@ describe("context trend", () => {
           expect(requests.map(attrs => attrs.groupingMethod)).toEqual(["average", "max"])
         })
 
+        it("refetches the same node, context and dimension under a new label scope", async () => {
+          const requests = []
+          const chart = makeOwner(requests, { labelsScope: ["device:sda"] })
+
+          renderWithChart(render(), { chart })
+          await waitFor(() => expect(requests).toHaveLength(1))
+          act(() => chart.updateAttribute("labelsScope", ["device:sdb"]))
+          await waitFor(() => expect(requests).toHaveLength(2))
+
+          expect(requests.map(attrs => attrs.labelsScope)).toEqual([["device:sda"], ["device:sdb"]])
+        })
+
         it("refetches with the new grouping time", async () => {
           const requests = []
           const chart = makeOwner(requests)
@@ -226,6 +238,59 @@ describe("context trend", () => {
           expect(requests[0].before).toBeGreaterThan(requests[0].after)
         })
       })
+    })
+  })
+
+  describe("dimension identity", () => {
+    const named = (ids, names) => {
+      const payload = makePayload(names)
+      payload.view.dimensions.ids = ids
+      return payload
+    }
+
+    it("loads Latest under a new label scope", async () => {
+      const requests = []
+      const chart = makeOwner(requests, { labelsScope: ["device:sda"] })
+      const children = [child("a", "n1")]
+
+      await loadLatest(chart, makeRows(chart, children), new Map())
+      chart.updateAttribute("labelsScope", ["device:sdb"])
+      await loadLatest(chart, makeRows(chart, children), new Map())
+
+      expect(requests.map(attrs => attrs.labelsScope)).toEqual([["device:sda"], ["device:sdb"]])
+    })
+
+    it("finds Latest by dimension id when the display name differs", async () => {
+      const chart = makeOwner([])
+      chart.getChart = async (_, { attrs }) =>
+        named(
+          attrs.selectedDimensions,
+          attrs.selectedDimensions.map(id => `Name of ${id}`)
+        )
+      const latest = new Map()
+      const children = [child("a", "n1")]
+
+      await loadLatest(chart, makeRows(chart, children), latest)
+
+      expect(latest.get(children[0].rowId)).toMatch(/^4 /)
+    })
+
+    it("draws every leader when display names repeat", async () => {
+      const chart = makeOwner([])
+      chart.getChart = async (_, { attrs }) =>
+        named(
+          attrs.selectedDimensions,
+          attrs.selectedDimensions.map(() => "sda")
+        )
+      const children = [child("a", "n1"), child("b", "n1")]
+      const item = { kind: "context", count: 2, children }
+
+      const { container } = renderWithChart(
+        <ContextTrend item={item} summary={summarise(item)} />,
+        { chart }
+      )
+
+      await waitFor(() => expect(container.querySelectorAll("canvas")).toHaveLength(2))
     })
   })
 })

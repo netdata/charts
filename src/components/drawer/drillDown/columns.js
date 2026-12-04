@@ -5,7 +5,7 @@ import { useChart } from "@/components/provider"
 import Tooltip from "@/components/tooltip"
 import Label from "@/components/filterToolbox/label"
 import ValueWithUnit, { ValueUnitHeader } from "@/components/line/dimensions/valueWithUnit"
-import { hasMixedUnits } from "../modern/drillDown/totals"
+import { getSharedUnitDimensionId, lacksSharedUnit } from "./units"
 
 const valueColumnSize = 144
 const valueColumnMinSize = 120
@@ -20,7 +20,7 @@ const Unavailable = ({ explanation }) => (
 )
 
 const isMixedUnitGroup = (row, chart) =>
-  row.original.isGroupNode && hasMixedUnits([row.original], chart)
+  row.original.isGroupNode && lacksSharedUnit([row.original], chart)
 
 const useMetricsByValue = chart =>
   useMemo(
@@ -168,7 +168,7 @@ const StatCell = ({ getValue, row }) => {
   ) : (
     <ValueWithUnit
       value={getValue()}
-      dimensionId={row.original.groupedBy?.dimension}
+      dimensionId={getSharedUnitDimensionId(chart, [row.original]) ?? undefined}
       color="textLite"
     />
   )

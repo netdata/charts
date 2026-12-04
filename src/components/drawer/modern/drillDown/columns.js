@@ -14,6 +14,7 @@ import { Explain, definitions } from "../explain"
 import { valueString } from "../../valueFormat"
 import { formatAnomalyRate, formatShare } from "../../format"
 import getRowTarget from "./rowTarget"
+import { getSharedUnitDimensionId } from "../../drillDown/units"
 
 const noLabels = []
 
@@ -223,7 +224,8 @@ const isGroup = item => Boolean(item.isGroupNode)
 
 const statColumn = (chart, id, label, key, explanation, { groupHasNone = false } = {}) => {
   const getStat = item => item.timeframe?.[key]
-  const getDimensionId = item => (isGroup(item) ? item.unitDimensionId : item.groupedBy?.dimension)
+  const getDimensionId = item =>
+    (isGroup(item) ? item.unitDimensionId : getSharedUnitDimensionId(chart, [item])) ?? undefined
   const asString = item => valueString(chart, getStat(item), { dimensionId: getDimensionId(item) })
 
   return {

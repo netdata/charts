@@ -3,6 +3,12 @@ import "@testing-library/jest-dom"
 import { Box } from "@netdata/netdata-ui"
 import { makeTestChart, renderWithChart } from "@jest/testUtilities"
 import DrillDown from "./index"
+import { getDrillDownRequest } from "./useData"
+
+const withRequestKey = chart => {
+  chart.updateAttribute("drilldown.dataKey", getDrillDownRequest(chart).key)
+  return chart
+}
 
 const makeWeightsResponse = (instanceCount = 2000) => ({
   request: {
@@ -68,19 +74,18 @@ describe("DrillDown", () => {
       ],
     })
 
-    const renderMixed = (units, groupBy = ["dimension", "node"]) => {
+    const renderMixed = (
+      units,
+      groupBy = ["dimension", "node"],
+      { grouped = ["dimension"], ids = ["pct", "rate"] } = {}
+    ) => {
       const { chart } = makeTestChart({
         attributes: {
           locale: "en-US",
-          units,
+          units: [...new Set(units)],
           desiredUnits: units.map(() => "auto"),
-          viewDimensions: {
-            ids: ["pct", "rate"],
-            names: ["pct", "rate"],
-            units,
-            contexts: ["a", "b"],
-          },
-          dimensionIds: ["pct", "rate"],
+          viewDimensions: { grouped, ids, names: ids, units, contexts: ["a", "b"] },
+          dimensionIds: ids,
           drawer: { action: "compare", tab: "window" },
           drilldown: {
             groupBy: [...groupBy].reverse(),
@@ -101,6 +106,7 @@ describe("DrillDown", () => {
         },
       })
       chart.updateDimensions()
+      withRequestKey(chart)
 
       return renderWithChart(
         <Box height={300}>
@@ -136,6 +142,18 @@ describe("DrillDown", () => {
       ).toBeInTheDocument()
     })
 
+    it("blanks a mixed group on a chart grouped by dimension and node", async () => {
+      renderMixed(["%", "By/s"], ["dimension", "node"], {
+        grouped: ["dimension", "node"],
+        ids: ["pct,n1", "rate,n1"],
+      })
+      const [group] = await screen.findAllByTestId("netdata-table-row")
+
+      ;["contribution", "min", "avg", "max"].forEach(column =>
+        expect(cellText(group, column)).toBe("-")
+      )
+    })
+
     it("keeps each row's own volume when the rows' units differ", async () => {
       renderMixed(["%", "By/s"], ["dimension"])
       const [row] = await screen.findAllByTestId("netdata-table-row")
@@ -160,20 +178,24 @@ describe("DrillDown", () => {
         <DrillDown />
       </Box>,
       {
-        attributes: {
-          drawer: { action: "compare", tab: "window" },
-          drilldown: {
-            groupBy: ["node", "instance", "dimension"],
-            groupByLabel: [],
-            data: makeWeightsResponse(),
-            loading: false,
-            error: null,
-            sortBy: [],
-            expanded: {},
-            groupBySortBy: [],
-            groupByExpanded: {},
-          },
-        },
+        chart: withRequestKey(
+          makeTestChart({
+            attributes: {
+              drawer: { action: "compare", tab: "window" },
+              drilldown: {
+                groupBy: ["node", "instance", "dimension"],
+                groupByLabel: [],
+                data: makeWeightsResponse(),
+                loading: false,
+                error: null,
+                sortBy: [],
+                expanded: {},
+                groupBySortBy: [],
+                groupByExpanded: {},
+              },
+            },
+          }).chart
+        ),
       }
     )
 
@@ -196,21 +218,25 @@ describe("DrillDown", () => {
         <DrillDown />
       </Box>,
       {
-        attributes: {
-          drawer: { action: "compare", tab: "window" },
-          drilldown: {
-            groupBy: ["node", "instance", "dimension"],
-            groupByLabel: [],
-            data: makeSearchWeightsResponse(),
-            loading: false,
-            error: null,
-            sortBy: [],
-            expanded: originalExpanded,
-            search: "",
-            groupBySortBy: [],
-            groupByExpanded: {},
-          },
-        },
+        chart: withRequestKey(
+          makeTestChart({
+            attributes: {
+              drawer: { action: "compare", tab: "window" },
+              drilldown: {
+                groupBy: ["node", "instance", "dimension"],
+                groupByLabel: [],
+                data: makeSearchWeightsResponse(),
+                loading: false,
+                error: null,
+                sortBy: [],
+                expanded: originalExpanded,
+                search: "",
+                groupBySortBy: [],
+                groupByExpanded: {},
+              },
+            },
+          }).chart
+        ),
       }
     )
     const search = screen.getByPlaceholderText("Search")
@@ -237,22 +263,26 @@ describe("DrillDown", () => {
         <DrillDown />
       </Box>,
       {
-        attributes: {
-          nodesById: { "target-node": { name: "Billing", labels: {} } },
-          drawer: { action: "compare", tab: "window" },
-          drilldown: {
-            groupBy: ["node", "instance", "dimension"],
-            groupByLabel: [],
-            data: makeSearchWeightsResponse(),
-            loading: false,
-            error: null,
-            sortBy: [],
-            expanded: {},
-            search: "",
-            groupBySortBy: [],
-            groupByExpanded: {},
-          },
-        },
+        chart: withRequestKey(
+          makeTestChart({
+            attributes: {
+              nodesById: { "target-node": { name: "Billing", labels: {} } },
+              drawer: { action: "compare", tab: "window" },
+              drilldown: {
+                groupBy: ["node", "instance", "dimension"],
+                groupByLabel: [],
+                data: makeSearchWeightsResponse(),
+                loading: false,
+                error: null,
+                sortBy: [],
+                expanded: {},
+                search: "",
+                groupBySortBy: [],
+                groupByExpanded: {},
+              },
+            },
+          }).chart
+        ),
       }
     )
 
@@ -271,21 +301,25 @@ describe("DrillDown", () => {
         <DrillDown />
       </Box>,
       {
-        attributes: {
-          drawer: { action: "compare", tab: "window" },
-          drilldown: {
-            groupBy: ["node", "instance", "dimension"],
-            groupByLabel: [],
-            data: makeSearchWeightsResponse(),
-            loading: false,
-            error: null,
-            sortBy: [],
-            expanded: {},
-            search: "",
-            groupBySortBy: [],
-            groupByExpanded: {},
-          },
-        },
+        chart: withRequestKey(
+          makeTestChart({
+            attributes: {
+              drawer: { action: "compare", tab: "window" },
+              drilldown: {
+                groupBy: ["node", "instance", "dimension"],
+                groupByLabel: [],
+                data: makeSearchWeightsResponse(),
+                loading: false,
+                error: null,
+                sortBy: [],
+                expanded: {},
+                search: "",
+                groupBySortBy: [],
+                groupByExpanded: {},
+              },
+            },
+          }).chart
+        ),
       }
     )
 

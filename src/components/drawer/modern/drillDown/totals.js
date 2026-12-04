@@ -1,19 +1,12 @@
-import { getSharedUnit } from "@/helpers/statistics"
-
-const leafDimensionIds = row =>
-  row.children?.length ? row.children.flatMap(leafDimensionIds) : [row.groupedBy?.dimension]
-
-export const hasMixedUnits = (rows, chart) =>
-  !!chart &&
-  getSharedUnit(rows.flatMap(leafDimensionIds).map(id => chart.getDimensionUnit(id))) === null
+import { getSharedUnitDimensionId } from "@/components/drawer/drillDown/units"
 
 const withTotals = (rows, chart) =>
   rows.map(row => {
     if (!row.children?.length) return row
 
     const children = withTotals(row.children, chart)
-    const dimensionIds = children.flatMap(leafDimensionIds)
-    const mixedUnits = hasMixedUnits(children, chart)
+    const unitDimensionId = chart ? getSharedUnitDimensionId(chart, children) : undefined
+    const mixedUnits = unitDimensionId === null
     const averages = children.map(child => child.timeframe?.avg)
     const total =
       mixedUnits || averages.some(avg => avg == null)
@@ -24,7 +17,7 @@ const withTotals = (rows, chart) =>
       ...row,
       children,
       mixedUnits,
-      unitDimensionId: dimensionIds[0],
+      unitDimensionId,
       timeframe: {
         ...row.timeframe,
         min: null,

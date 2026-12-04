@@ -5,7 +5,8 @@ import {
   useForceUpdate,
   useImmediateListener,
 } from "@/components/provider"
-import { fetchChartWeights, getChartWeightsPayload } from "@/sdk/makeChart/api"
+import { fetchChartWeights } from "@/sdk/makeChart/api"
+import { getWeightsRequestKey, weightsRequestAttributes } from "@/sdk/makeChart/api/weightsRequest"
 import useScope from "../modern/useScope"
 import { transformCorrelationData, groupByContext } from "./dataTransformer"
 
@@ -31,23 +32,6 @@ export const getCorrelationQueryAttributes = ({
   selectedLabels: [],
   dimensionsScope: [],
 })
-
-const requestInputs = [
-  "context",
-  "labelsScope",
-  "nodes",
-  "selectedNodes",
-  "selectedNodeLabelsFilter",
-  "groupingMethod",
-  "groupingTime",
-  "points",
-  "containerWidth",
-  "pixelsPerPoint",
-  "baselineAfter",
-  "baselineBefore",
-  "host",
-  "agent",
-]
 
 const getTimeRange = (selection, onSelection, dateWindow) => {
   if (onSelection) {
@@ -77,12 +61,11 @@ export const getCorrelationRequest = (
     liveRequestBefore: Math.ceil(dateWindow[1] / 1000),
     ...(method !== "ks2" && { points: correlationPoints }),
   }
-  const { host, agent } = chart.getAttributes()
   const { highlightAfter, highlightBefore } = getTimeRange(selection, onSelection, dateWindow)
   return {
     attrs,
     window: [highlightAfter, highlightBefore],
-    key: JSON.stringify({ host, agent: !!agent, payload: getChartWeightsPayload(chart, attrs) }),
+    key: getWeightsRequestKey(chart, attrs),
   }
 }
 
@@ -134,7 +117,10 @@ const useData = () => {
   ]
 
   const forceUpdate = useForceUpdate()
-  useImmediateListener(() => chart.onAttributesChange(requestInputs, forceUpdate), [chart])
+  useImmediateListener(
+    () => chart.onAttributesChange(weightsRequestAttributes, forceUpdate),
+    [chart]
+  )
 
   const dateWindow = useMemo(() => chart.getDateWindow(), scanDeps)
   const request = getCorrelationRequest(chart, { selection, onSelection, dateWindow })
