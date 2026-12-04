@@ -65,6 +65,10 @@ const hoverTooltip = async target => {
   act(() => jest.advanceTimersByTime(tooltipDelay))
 }
 
+const infoIcon = header =>
+  header.closest("[data-testid='netdata-table-header-cell-label-container']").lastElementChild
+    .firstElementChild
+
 describe("Modern correlate", () => {
   afterEach(() => jest.useRealTimers())
 
@@ -140,13 +144,28 @@ describe("Modern correlate", () => {
       ["Change", /period right before it/],
       ["Latest", /last point of the trend line/],
       ["Trend", /values across the selected window/],
-    ])("explains the %s header on hover", async (header, sentence) => {
+    ])("explains the %s header through its info icon", async (header, sentence) => {
+      jest.useFakeTimers()
+      renderColumns([dimension()])
+
+      await hoverTooltip(infoIcon(screen.getByText(header)))
+
+      expect(await screen.findByText(sentence)).toBeInTheDocument()
+    })
+
+    it.each([
+      ["Metric", /node and context it belongs to/],
+      ["Correlation", /Rank among all scanned metrics/],
+      ["Change", /period right before it/],
+      ["Latest", /last point of the trend line/],
+      ["Trend", /values across the selected window/],
+    ])("opens no tooltip when the %s header text is hovered", async (header, sentence) => {
       jest.useFakeTimers()
       renderColumns([dimension()])
 
       await hoverTooltip(screen.getByText(header))
 
-      expect(await screen.findByText(sentence)).toBeInTheDocument()
+      expect(screen.queryByText(sentence)).not.toBeInTheDocument()
     })
 
     it("names the active method in the Correlation explanation", async () => {
@@ -162,7 +181,7 @@ describe("Modern correlate", () => {
         { chart }
       )
 
-      await hoverTooltip(screen.getByText("Correlation"))
+      await hoverTooltip(infoIcon(screen.getByText("Correlation")))
 
       expect(await screen.findByText(/KS2 method: how unlikely it is/)).toBeInTheDocument()
     })

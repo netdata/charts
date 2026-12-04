@@ -61,6 +61,20 @@ describe("Tooltip component", () => {
     expect(screen.getByText("Button")).toBeInTheDocument()
   })
 
+  it("keeps the caller's dropProps next to the data-toolbox", async () => {
+    const { user } = renderWithChart(
+      <Tooltip content="Kept" data-toolbox="chart-id" dropProps={{ "data-testid": "caller-drop" }}>
+        <button>Hover me</button>
+      </Tooltip>
+    )
+
+    await user.hover(screen.getByText("Hover me"))
+
+    const drop = await screen.findByTestId("caller-drop")
+    expect(drop).toHaveAttribute("data-toolbox", "chart-id")
+    expect(drop).toHaveTextContent("Kept")
+  })
+
   it("draws a string in the kit tooltip bubble with the tooltip ink", async () => {
     const { user } = renderWithChart(
       <Tooltip content="Styled tooltip">

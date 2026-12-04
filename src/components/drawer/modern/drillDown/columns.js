@@ -22,13 +22,10 @@ const valueColumnSize = 120
 const valueColumnMinSize = 96
 
 const makeHeader =
-  (label, explanation) =>
+  label =>
   ({ column }) => (
     <Flex width="100%" justifyContent="end">
-      <ModernHeader
-        label={<Explain content={explanation}>{label}</Explain>}
-        sorted={column?.getIsSorted?.() || false}
-      />
+      <ModernHeader label={label} sorted={column?.getIsSorted?.() || false} />
     </Flex>
   )
 
@@ -86,10 +83,11 @@ const NameCell = ({ getValue, row, groupByOrder }) => {
     <Flex
       justifyContent="between"
       alignItems="center"
+      gap={2}
       padding={[0, 0, 0, (row.original.searchDepth ?? row.depth) * 3]}
       width="100%"
     >
-      <Flex alignItems="center" gap={2}>
+      <Flex alignItems="center" gap={2} flex="1 1 0" minWidth={0}>
         {swatchColor && (
           <SquareSwatch swatchColor={swatchColor} data-testid="drawer-drilldown-swatch" />
         )}
@@ -108,6 +106,7 @@ const NameCell = ({ getValue, row, groupByOrder }) => {
           flavour="borderless"
           neutral
           compact
+          flex={false}
           type="button"
           aria-expanded={Boolean(row.getIsExpanded?.())}
           onClick={toggle}
@@ -127,13 +126,9 @@ const NameCell = ({ getValue, row, groupByOrder }) => {
 
 export const labelColumn = (groupByOrder = []) => ({
   id: "label",
-  header: ({ column }) => (
-    <ModernHeader
-      label={<Explain content={nameExplanation}>Name</Explain>}
-      sorted={column?.getIsSorted?.() || false}
-    />
-  ),
+  header: ({ column }) => <ModernHeader label="Name" sorted={column?.getIsSorted?.() || false} />,
   headerString: () => "Name",
+  meta: { tooltip: nameExplanation },
   accessorKey: "label",
   enableGlobalFilter: true,
   size: 200,
@@ -192,8 +187,9 @@ const shareString = (chart, item) => (item.mixedUnitSiblings ? "-" : formatShare
 
 export const contributionColumn = chart => ({
   id: "contribution",
-  header: makeHeader("Share", shareExplanation),
+  header: makeHeader("Share"),
   headerString: () => "Share (%)",
+  meta: { tooltip: shareExplanation },
   accessorFn: item => shareString(chart, item),
   renderString: row => shareString(chart, row.original),
   enableGlobalFilter: false,
@@ -207,8 +203,9 @@ export const contributionColumn = chart => ({
 
 export const anomalyRateColumn = chart => ({
   id: "anomalyRate",
-  header: makeHeader("Anomaly", definitions.anomalyRate),
+  header: makeHeader("Anomaly"),
   headerString: () => "Anomaly (%)",
+  meta: { tooltip: definitions.anomalyRate },
   accessorFn: item => formatAnomalyRate(chart, item.anomalyRate),
   renderString: row => formatAnomalyRate(chart, row.original.anomalyRate),
   enableGlobalFilter: false,
@@ -230,8 +227,9 @@ const statColumn = (chart, id, label, key, explanation, { groupHasNone = false }
 
   return {
     id,
-    header: makeHeader(label, explanation),
+    header: makeHeader(label),
     headerString: () => label,
+    meta: { tooltip: explanation },
     accessorFn: asString,
     renderString: row => asString(row.original),
     enableGlobalFilter: false,

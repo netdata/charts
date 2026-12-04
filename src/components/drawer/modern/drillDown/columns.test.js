@@ -200,4 +200,35 @@ describe("drill down csv", () => {
       expect(await screen.findByText(/values cross zero/)).toBeInTheDocument()
     })
   })
+
+  describe("name cell layout", () => {
+    const renderName = async canExpand => {
+      const chart = await makeChart()
+      const Cell = labelColumn(["node", "dimension"]).cell
+      const row = {
+        original: original,
+        depth: 0,
+        getValue: () => "user",
+        getCanExpand: () => canExpand,
+        getIsExpanded: () => false,
+      }
+      renderWithChart(<Cell row={row} getValue={row.getValue} />, { chart })
+    }
+
+    it("pins the expand button to the end and lets the name take the rest", async () => {
+      await renderName(true)
+
+      const button = screen.getByRole("button", { expanded: false })
+
+      expect(button.parentElement).toHaveStyle({ justifyContent: "space-between" })
+      expect(button.previousElementSibling).toHaveStyle({ flex: "1 1 0" })
+    })
+
+    it("keeps the name layout without an expand button", async () => {
+      await renderName(false)
+
+      expect(screen.queryByRole("button")).toBeNull()
+      expect(screen.getByText("user").closest("div")).toHaveStyle({ flex: "1 1 0" })
+    })
+  })
 })

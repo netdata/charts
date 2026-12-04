@@ -46,6 +46,10 @@ const setData = (chart, data) =>
     })
   )
 
+const infoIcon = header =>
+  header.closest("[data-testid='netdata-table-header-cell-label-container']").lastElementChild
+    .firstElementChild
+
 describe("Modern drill down", () => {
   it("shows each row as a share of its siblings on a 0 to 100 meter", async () => {
     const { chart } = await renderDrillDown()
@@ -313,7 +317,7 @@ describe("Modern drill down", () => {
     it("describes the average of a group as a total", async () => {
       await renderGroup()
 
-      await act(async () => fireEvent.mouseEnter(screen.getByText("Avg")))
+      await act(async () => fireEvent.mouseEnter(infoIcon(screen.getByText("Avg"))))
 
       expect(
         await screen.findByText(/For a group: the total across its members/)
@@ -322,30 +326,41 @@ describe("Modern drill down", () => {
   })
 
   describe("column explanations", () => {
-    it("explains every column header", async () => {
+    const tooltipDelay = 1000
+
+    const hoverTooltip = async target => {
+      const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime })
+      await act(() => user.hover(target))
+      act(() => jest.advanceTimersByTime(tooltipDelay))
+    }
+
+    afterEach(() => jest.useRealTimers())
+
+    it.each([
+      ["Name", /The item at this level of the grouping/],
+      ["Share", /Shares add up to 100%/],
+      ["Anomaly", /anomaly detection flagged as unusual/],
+      ["Min", /Lowest value in the window/],
+      ["Avg", /Average value over the window/],
+      ["Max", /Highest value in the window/],
+    ])("explains the %s header through its info icon", async (header, sentence) => {
       const { chart } = await renderDrillDown()
       await setData(chart, weights([row("user", 75)]))
+      jest.useFakeTimers()
 
-      const headers = screen.getAllByTestId("modernTable-header")
+      await hoverTooltip(infoIcon(screen.getByText(header)))
 
-      expect(headers.map(header => header.textContent)).toEqual([
-        "Name",
-        "Share",
-        "Anomaly",
-        "Min",
-        "Avg",
-        "Max",
-      ])
-      headers.forEach(header => expect(header.querySelector("[tabindex='0']")).not.toBeNull())
+      expect(screen.getByText(sentence)).toBeInTheDocument()
     })
 
-    it("shows the explanation of a header on hover", async () => {
+    it("opens no tooltip when the header text is hovered", async () => {
       const { chart } = await renderDrillDown()
       await setData(chart, weights([row("user", 75)]))
+      jest.useFakeTimers()
 
-      await act(async () => fireEvent.mouseEnter(screen.getByText("Share")))
+      await hoverTooltip(screen.getByText("Share"))
 
-      expect(await screen.findByText(/Shares add up to 100%/)).toBeInTheDocument()
+      expect(screen.queryByText(/Shares add up to 100%/)).not.toBeInTheDocument()
     })
   })
 
