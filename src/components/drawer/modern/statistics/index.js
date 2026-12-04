@@ -1,12 +1,7 @@
 import { useCallback, useMemo } from "react"
 import { Flex, TextSmall } from "@netdata/netdata-ui"
 import { uppercase } from "@/helpers/objectTransform"
-import {
-  useChart,
-  useDimensionIds,
-  useVisibleDimensionIds,
-  useAttributeValue,
-} from "@/components/provider/selectors"
+import { useChart, useAttributeValue } from "@/components/provider/selectors"
 import {
   labelColumn,
   valueColumn,
@@ -22,8 +17,8 @@ import {
 } from "./columns"
 import ValuePointControl, { ValuePointProvider, useResolvedValuePoint } from "./point"
 import useDimensionValueCache from "../../dimensions/useDimensionValueCache"
-import { matchesSearch } from "@/components/drawer/search"
-import { hasVolume, getDimensionsUnits } from "@/helpers/statistics"
+import useFilteredDimensionIds from "../../dimensions/useFilteredDimensionIds"
+import useWithVolume from "@/components/drawer/useWithVolume"
 import useScope from "../useScope"
 import { formatRange } from "../../format"
 import DrawerTable, { makeCsvBulkActions } from "../table"
@@ -81,14 +76,12 @@ const meta = (row, cell, index) => ({
 })
 
 const Dimensions = () => {
-  const dimensionIds = useDimensionIds()
-
   const { selection, onSelection } = useScope()
   const period = onSelection ? "highlight" : "window"
 
   const showAdvancedStats = useAttributeValue("drawer.showAdvancedStats", false)
   const chart = useChart()
-  const withVolume = hasVolume(getDimensionsUnits(chart, useVisibleDimensionIds()))
+  const withVolume = useWithVolume()
   const valueCache = useDimensionValueCache(period, {
     includeAdvancedStats: showAdvancedStats,
     followHover: false,
@@ -106,13 +99,7 @@ const Dimensions = () => {
     query => chart.updateAttribute("drawer.valuesSearch", query),
     [chart]
   )
-  const filteredDimensionIds = useMemo(
-    () =>
-      dimensionIds.filter(id =>
-        matchesSearch([chart.getDimensionName(id), chart.getRawDimensionName(id)], search)
-      ),
-    [chart, dimensionIds, search]
-  )
+  const filteredDimensionIds = useFilteredDimensionIds(search)
 
   const sortableDimensionIds = useMemo(
     () => [...filteredDimensionIds],

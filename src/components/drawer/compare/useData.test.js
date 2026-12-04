@@ -223,6 +223,44 @@ describe("useData", () => {
     expect(result.current.periods[1].changes.avg).toMatchObject({ direction: "down", value: 20 })
   })
 
+  it("recalculates totals when only the heatmap bucket unit changes the visible dimensions", () => {
+    const ids = ["duration_1024", "duration_4194304"]
+    const bucketPayload = data => ({ data, labels: ["time", ...ids], dimensionIds: ids })
+    const { chart } = makeTestChart({
+      attributes: {
+        chartType: "heatmap",
+        context: "prometheus.test.histogram",
+        dimensionsSort: "default",
+        groupBy: ["dimension"],
+        drawer: { action: "values" },
+        selectedLegendDimensions: ["1.02 µs"],
+        viewDimensions: {
+          ids,
+          names: ids,
+          priorities: [0, 1],
+          units: ["", ""],
+          contexts: ["", ""],
+          grouped: ["dimension"],
+        },
+        comparePeriods: [
+          { ...periods[0], payload: bucketPayload([[1, 50, 30]]) },
+          { ...periods[1], payload: bucketPayload([[1, 40, 10]]) },
+        ],
+      },
+    })
+    chart.updateDimensions()
+    const wrapper = ({ children }) => <ChartProvider chart={chart}>{children}</ChartProvider>
+
+    const { result } = renderHook(() => useData(), { wrapper })
+    expect(chart.getVisibleDimensionIds()).toEqual([])
+    expect(result.current.periods.map(({ stats }) => stats)).toEqual([null, null])
+
+    act(() => chart.updateAttribute("heatmapBucketUnit", "ns"))
+
+    expect(chart.getVisibleDimensionIds()).toEqual(["duration_1024"])
+    expect(result.current.periods.map(({ stats }) => stats.avg)).toEqual([50, 40])
+  })
+
   describe("with a series whose id differs from its name", () => {
     const uplinkPayload = () =>
       makePayload({

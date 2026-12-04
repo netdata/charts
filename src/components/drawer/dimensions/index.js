@@ -1,12 +1,7 @@
 import { useCallback, useMemo } from "react"
 import { Flex, Table, TextSmall, downloadCsvAction } from "@netdata/netdata-ui"
 import { uppercase } from "@/helpers/objectTransform"
-import {
-  useChart,
-  useDimensionIds,
-  useVisibleDimensionIds,
-  useAttributeValue,
-} from "@/components/provider/selectors"
+import { useChart, useAttributeValue } from "@/components/provider/selectors"
 // import { BarsChart } from "@/components/bars"
 import {
   labelColumn,
@@ -22,8 +17,8 @@ import {
   volumeColumn,
 } from "./columns"
 import useDimensionValueCache from "./useDimensionValueCache"
-import { matchesSearch } from "@/components/drawer/search"
-import { hasVolume, getDimensionsUnits } from "@/helpers/statistics"
+import useFilteredDimensionIds from "./useFilteredDimensionIds"
+import useWithVolume from "@/components/drawer/useWithVolume"
 
 const useColumns = (period, options = {}) => {
   const chart = useChart()
@@ -88,14 +83,12 @@ const meta = (row, cell, index) => ({
 })
 
 const Dimensions = () => {
-  const dimensionIds = useDimensionIds()
-
   const tab = useAttributeValue("drawer.tab")
   const period = tab === "selectedArea" ? "highlight" : "window"
 
   const showAdvancedStats = useAttributeValue("drawer.showAdvancedStats", false)
   const chart = useChart()
-  const withVolume = hasVolume(getDimensionsUnits(chart, useVisibleDimensionIds()))
+  const withVolume = useWithVolume()
   const valueCache = useDimensionValueCache(period, { includeAdvancedStats: showAdvancedStats })
   const columns = useColumns(period, { valueCache, withVolume })
 
@@ -104,13 +97,7 @@ const Dimensions = () => {
     query => chart.updateAttribute("drawer.valuesSearch", query),
     [chart]
   )
-  const filteredDimensionIds = useMemo(
-    () =>
-      dimensionIds.filter(id =>
-        matchesSearch([chart.getDimensionName(id), chart.getRawDimensionName(id)], search)
-      ),
-    [chart, dimensionIds, search]
-  )
+  const filteredDimensionIds = useFilteredDimensionIds(search)
 
   const columnVisibility = useMemo(
     () => ({

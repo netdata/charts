@@ -1,5 +1,5 @@
 import { getAnomalySummary, isRowInRange } from "@/components/modern/anomaly"
-import { getShares } from "./drillDown/shares"
+import { getShares, siblingsMixUnits } from "./drillDown/shares"
 import { summarise } from "./correlate/summary"
 
 const isNumber = value => typeof value === "number" && Number.isFinite(value)
@@ -72,7 +72,11 @@ export const getChanges = periods => {
 const firstSplit = rows =>
   rows.length === 1 && rows[0].children?.length ? firstSplit(rows[0].children) : rows
 
-export const getTopContributors = (tree = [], limit = 3, levels = []) => {
+export const contributorsMixUnits = (tree = [], chart) => siblingsMixUnits(firstSplit(tree), chart)
+
+export const getTopContributors = (tree = [], limit = 3, levels = [], chart) => {
+  if (contributorsMixUnits(tree, chart)) return []
+
   const rows = firstSplit(tree).filter(row => isNumber(row.contribution))
   const shares = getShares(rows)
   if (!shares.some(Boolean)) return []

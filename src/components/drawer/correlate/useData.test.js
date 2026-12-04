@@ -1,8 +1,12 @@
 import { act, screen, waitFor } from "@testing-library/react"
 import "@testing-library/jest-dom"
 import { renderWithChart, makeTestChart } from "@jest/testUtilities"
-import { fetchChartWeights } from "@/sdk/makeChart/api"
-import useData, { correlationPoints, getCorrelationQueryAttributes } from "./useData"
+import { fetchChartWeights, getChartWeightsPayload } from "@/sdk/makeChart/api"
+import useData, {
+  correlationPoints,
+  getCorrelationQueryAttributes,
+  getCorrelationRequest,
+} from "./useData"
 
 const weightsResponse = {
   request: { aggregations: { metrics: [{ group_by: ["node", "context", "dimension"] }] } },
@@ -26,22 +30,25 @@ const Probe = () => {
   return <div data-testid="probe">{`${loading ? "loading" : "idle"}:${data.length}`}</div>
 }
 
-const withCountedRequests = async run => {
-  const originalFetch = global.fetch
+const makeWeightsRecorder = respond => {
   const urls = []
-  global.fetch = url => {
+  const getWeights = (chart, { attrs }) => {
+    const query = new URLSearchParams(getChartWeightsPayload(chart, attrs)).toString()
+    const url = `${chart.getAttribute("host")}/weights?${query}`
     urls.push(url)
-    return Promise.resolve({ ok: true, json: () => Promise.resolve(weightsResponse) })
+    return respond(url)
   }
-  try {
-    await run(urls)
-  } finally {
-    global.fetch = originalFetch
-  }
+  return { urls, getWeights }
 }
 
-const makeScanChart = attributes =>
+const withCountedRequests = async run => {
+  const { urls, getWeights } = makeWeightsRecorder(() => Promise.resolve(weightsResponse))
+  await run(urls, getWeights)
+}
+
+const makeScanChart = (attributes, getWeights) =>
   makeTestChart({
+    getWeights,
     attributes: {
       agent: true,
       host: "http://localhost:19999",
@@ -50,6 +57,24 @@ const makeScanChart = attributes =>
       ...attributes,
     },
   }).chart
+
+describe("getCorrelationRequest", () => {
+  it("uses the chart's saved live anchor instead of the fetch start", () => {
+    const chart = makeScanChart({
+      after: -300,
+      before: 0,
+      renderedAt: null,
+      liveAnchor: 1_000_000,
+      fetchStartedAt: 1_300_000,
+    })
+
+    const { attrs } = getCorrelationRequest(chart)
+
+    expect(attrs.highlightAfter).toBe(700)
+    expect(attrs.highlightBefore).toBe(1000)
+    expect(attrs.liveRequestBefore).toBe(1000)
+  })
+})
 
 describe("getCorrelationQueryAttributes", () => {
   it("queries all selectors within the available node scope and groups by context", () => {
@@ -87,7 +112,9 @@ describe("getCorrelationQueryAttributes", () => {
   })
 
   it("stays inside the chart's label scope", async () => {
+    const { urls, getWeights } = makeWeightsRecorder(() => Promise.resolve({}))
     const { chart } = makeTestChart({
+      getWeights,
       attributes: {
         agent: true,
         host: "http://localhost:19999",
@@ -95,12 +122,6 @@ describe("getCorrelationQueryAttributes", () => {
         dimensionsScope: ["reads"],
       },
     })
-    const originalFetch = global.fetch
-    const urls = []
-    global.fetch = url => {
-      urls.push(url)
-      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
-    }
     try {
       await fetchChartWeights(chart, {
         attrs: getCorrelationQueryAttributes({
@@ -113,21 +134,16 @@ describe("getCorrelationQueryAttributes", () => {
       expect(params.get("scope_labels")).toBe("device:sda")
       expect(params.has("scope_dimensions")).toBe(false)
     } finally {
-      global.fetch = originalFetch
       chart.destroy()
     }
   })
 
   it.each(["volume", "ks2"])("sends drawer %s windows with the adaptive baseline", async method => {
+    const { urls, getWeights } = makeWeightsRecorder(() => Promise.resolve({}))
     const { chart } = makeTestChart({
+      getWeights,
       attributes: { agent: true, host: "http://localhost:19999" },
     })
-    const originalFetch = global.fetch
-    const urls = []
-    global.fetch = url => {
-      urls.push(url)
-      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
-    }
     try {
       await fetchChartWeights(chart, {
         attrs: getCorrelationQueryAttributes({
@@ -142,7 +158,6 @@ describe("getCorrelationQueryAttributes", () => {
       expect(params.get("baseline_after")).toBe("92800")
       expect(params.get("baseline_before")).toBe("100000")
     } finally {
-      global.fetch = originalFetch
       chart.destroy()
     }
   })
@@ -162,8 +177,8 @@ describe("getCorrelationQueryAttributes", () => {
 
 describe("useData requests", () => {
   it("reuses the completed scan when the hook remounts with the same inputs", async () => {
-    await withCountedRequests(async urls => {
-      const chart = makeScanChart()
+    await withCountedRequests(async (urls, getWeights) => {
+      const chart = makeScanChart({}, getWeights)
       const first = renderWithChart(<Probe />, { chart })
       await waitFor(() => expect(screen.getByTestId("probe")).toHaveTextContent("idle:1"))
       expect(urls).toHaveLength(1)
@@ -177,8 +192,8 @@ describe("useData requests", () => {
   })
 
   it("scans again when a query input changed", async () => {
-    await withCountedRequests(async urls => {
-      const chart = makeScanChart()
+    await withCountedRequests(async (urls, getWeights) => {
+      const chart = makeScanChart({}, getWeights)
       const first = renderWithChart(<Probe />, { chart })
       await waitFor(() => expect(screen.getByTestId("probe")).toHaveTextContent("idle:1"))
       first.unmount()
@@ -200,20 +215,13 @@ describe("useData requests", () => {
   })
 
   const withDeviceResponses = async (responses, run) => {
-    const originalFetch = global.fetch
-    const urls = []
-    global.fetch = url => {
-      urls.push(url)
+    const { urls, getWeights } = makeWeightsRecorder(url => {
       const device = new URLSearchParams(url.split("?")[1]).get("scope_labels")
       const response = responses[device]
       if (response instanceof Error) return Promise.reject(response)
-      return Promise.resolve({ ok: true, json: () => Promise.resolve(response) })
-    }
-    try {
-      await run(urls)
-    } finally {
-      global.fetch = originalFetch
-    }
+      return Promise.resolve(response)
+    })
+    await run(urls, getWeights)
   }
 
   const ErrorProbe = () => {
@@ -227,8 +235,8 @@ describe("useData requests", () => {
   it("scans again for another label scope and never shows the previous scope's rows", async () => {
     await withDeviceResponses(
       { "device:sda": responseFor(1), "device:sdb": responseFor(2) },
-      async urls => {
-        const chart = makeScanChart({ labelsScope: ["device:sda"] })
+      async (urls, getWeights) => {
+        const chart = makeScanChart({ labelsScope: ["device:sda"] }, getWeights)
         const first = renderWithChart(<Probe />, { chart })
         await waitFor(() => expect(screen.getByTestId("probe")).toHaveTextContent("idle:1"))
         first.unmount()
@@ -252,8 +260,8 @@ describe("useData requests", () => {
   it("scans again when the label scope changes while mounted", async () => {
     await withDeviceResponses(
       { "device:sda": responseFor(1), "device:sdb": responseFor(2) },
-      async urls => {
-        const chart = makeScanChart({ labelsScope: ["device:sda"] })
+      async (urls, getWeights) => {
+        const chart = makeScanChart({ labelsScope: ["device:sda"] }, getWeights)
         renderWithChart(<Probe />, { chart })
         await waitFor(() => expect(screen.getByTestId("probe")).toHaveTextContent("idle:1"))
 
@@ -267,8 +275,8 @@ describe("useData requests", () => {
   })
 
   it("keeps one scan for a live window while the chart refreshes", async () => {
-    await withCountedRequests(async urls => {
-      const chart = makeScanChart({ after: -900, before: 0, renderedAt: 1_000_000_000 })
+    await withCountedRequests(async (urls, getWeights) => {
+      const chart = makeScanChart({ after: -900, before: 0, renderedAt: 1_000_000_000 }, getWeights)
       renderWithChart(<Probe />, { chart })
       await waitFor(() => expect(screen.getByTestId("probe")).toHaveTextContent("idle:1"))
 
@@ -283,11 +291,21 @@ describe("useData requests", () => {
     })
   })
 
+  it("stores the scanned window with the data", async () => {
+    await withCountedRequests(async (_, getWeights) => {
+      const chart = makeScanChart({ after: -900, before: 0, renderedAt: 1_000_000_000 }, getWeights)
+      renderWithChart(<Probe />, { chart })
+      await waitFor(() => expect(screen.getByTestId("probe")).toHaveTextContent("idle:1"))
+
+      expect(chart.getAttribute("correlate.window")).toEqual([999_100, 1_000_000])
+    })
+  })
+
   it("shows no stale rows when the scan for a new scope fails", async () => {
     await withDeviceResponses(
       { "device:sda": responseFor(1), "device:sdb": new Error("scan failed") },
-      async () => {
-        const chart = makeScanChart({ labelsScope: ["device:sda"] })
+      async (urls, getWeights) => {
+        const chart = makeScanChart({ labelsScope: ["device:sda"] }, getWeights)
         const first = renderWithChart(<ErrorProbe />, { chart })
         await waitFor(() => expect(screen.getByTestId("probe")).toHaveTextContent("idle:1:"))
         first.unmount()
@@ -305,8 +323,8 @@ describe("useData requests", () => {
   it.each(["volume", "value", "anomaly-rate"])(
     "keeps one %s scan with pinned points while the chart resizes",
     async method => {
-      await withCountedRequests(async urls => {
-        const chart = makeScanChart({ containerWidth: 800 })
+      await withCountedRequests(async (urls, getWeights) => {
+        const chart = makeScanChart({ containerWidth: 800 }, getWeights)
         chart.updateAttribute("correlate.method", method)
         renderWithChart(<Probe />, { chart })
         await waitFor(() => expect(screen.getByTestId("probe")).toHaveTextContent("idle:1"))
@@ -326,8 +344,8 @@ describe("useData requests", () => {
   )
 
   it("scans ks2 again with the chart's points when the chart resizes", async () => {
-    await withCountedRequests(async urls => {
-      const chart = makeScanChart({ containerWidth: 800 })
+    await withCountedRequests(async (urls, getWeights) => {
+      const chart = makeScanChart({ containerWidth: 800 }, getWeights)
       chart.updateAttribute("correlate.method", "ks2")
       renderWithChart(<Probe />, { chart })
       await waitFor(() => expect(screen.getByTestId("probe")).toHaveTextContent("idle:1"))
@@ -343,40 +361,31 @@ describe("useData requests", () => {
   })
 
   it("scans again for another host and never shows the previous host's rows", async () => {
-    const originalFetch = global.fetch
-    const urls = []
     let releaseB
-    global.fetch = url => {
-      urls.push(url)
-      if (url.includes("agent-a")) {
-        return Promise.resolve({ ok: true, json: () => Promise.resolve(responseFor(1)) })
-      }
+    const { urls, getWeights } = makeWeightsRecorder(url => {
+      if (url.includes("agent-a")) return Promise.resolve(responseFor(1))
       return new Promise(resolve => {
-        releaseB = () => resolve({ ok: true, json: () => Promise.resolve(responseFor(2)) })
+        releaseB = () => resolve(responseFor(2))
       })
-    }
-    try {
-      const chart = makeScanChart({ host: "http://agent-a:19999" })
-      renderWithChart(<Probe />, { chart })
-      await waitFor(() => expect(screen.getByTestId("probe")).toHaveTextContent("idle:1"))
+    })
+    const chart = makeScanChart({ host: "http://agent-a:19999" }, getWeights)
+    renderWithChart(<Probe />, { chart })
+    await waitFor(() => expect(screen.getByTestId("probe")).toHaveTextContent("idle:1"))
 
-      act(() => chart.updateAttribute("host", "http://agent-b:19999"))
+    act(() => chart.updateAttribute("host", "http://agent-b:19999"))
 
-      await waitFor(() => expect(urls).toHaveLength(2))
-      expect(urls[1]).toContain("http://agent-b:19999")
-      expect(screen.getByTestId("probe")).toHaveTextContent("loading:0")
+    await waitFor(() => expect(urls).toHaveLength(2))
+    expect(urls[1]).toContain("http://agent-b:19999")
+    expect(screen.getByTestId("probe")).toHaveTextContent("loading:0")
 
-      await act(async () => releaseB())
+    await act(async () => releaseB())
 
-      await waitFor(() => expect(screen.getByTestId("probe")).toHaveTextContent("idle:2"))
-    } finally {
-      global.fetch = originalFetch
-    }
+    await waitFor(() => expect(screen.getByTestId("probe")).toHaveTextContent("idle:2"))
   })
 
   it("refilters the cached scan locally when only the context scope changes", async () => {
-    await withCountedRequests(async urls => {
-      const chart = makeScanChart()
+    await withCountedRequests(async (urls, getWeights) => {
+      const chart = makeScanChart({}, getWeights)
       renderWithChart(<Probe />, { chart })
       await waitFor(() => expect(screen.getByTestId("probe")).toHaveTextContent("idle:1"))
 
@@ -392,39 +401,33 @@ describe("useData requests", () => {
     })
   })
 
-  it("does not cache a scan that failed with a JSON error body", async () => {
-    const originalFetch = global.fetch
+  it("does not cache a scan that failed", async () => {
     let calls = 0
-    global.fetch = () => {
+    const getWeights = () => {
       calls += 1
-      return Promise.resolve({
-        ok: calls > 1,
-        status: 503,
-        json: () => Promise.resolve(calls > 1 ? weightsResponse : { result: [] }),
-      })
+      return calls > 1
+        ? Promise.resolve(weightsResponse)
+        : Promise.reject(new Error("Weights request failed with status 503"))
     }
-    try {
-      const chart = makeScanChart()
-      const first = renderWithChart(<ErrorProbe />, { chart })
-      await waitFor(() => expect(screen.getByTestId("probe")).toHaveTextContent("idle:0:"))
-      await waitFor(() => expect(chart.getAttribute("correlate.error")).toBeTruthy())
-      expect(chart.getAttribute("correlate.dataKey")).toBeUndefined()
-      first.unmount()
+    const chart = makeScanChart({}, getWeights)
+    const first = renderWithChart(<ErrorProbe />, { chart })
+    await waitFor(() => expect(screen.getByTestId("probe")).toHaveTextContent("idle:0:"))
+    await waitFor(() => expect(chart.getAttribute("correlate.error")).toBeTruthy())
+    expect(chart.getAttribute("correlate.dataKey")).toBeUndefined()
+    first.unmount()
 
-      renderWithChart(<ErrorProbe />, { chart })
+    renderWithChart(<ErrorProbe />, { chart })
 
-      await waitFor(() => expect(screen.getByTestId("probe")).toHaveTextContent("idle:1:"))
-      expect(calls).toBe(2)
-    } finally {
-      global.fetch = originalFetch
-    }
+    await waitFor(() => expect(screen.getByTestId("probe")).toHaveTextContent("idle:1:"))
+    expect(calls).toBe(2)
   })
 
   it("scans the window again when the selection is gone but the tab still says selected", async () => {
-    await withCountedRequests(async urls => {
-      const chart = makeScanChart({
-        overlays: { highlight: { range: [1100, 1200], type: "highlight" } },
-      })
+    await withCountedRequests(async (urls, getWeights) => {
+      const chart = makeScanChart(
+        { overlays: { highlight: { range: [1100, 1200], type: "highlight" } } },
+        getWeights
+      )
       chart.updateAttribute("drawer.tab", "selectedArea")
       renderWithChart(<Probe />, { chart })
       await waitFor(() => expect(urls).toHaveLength(1))

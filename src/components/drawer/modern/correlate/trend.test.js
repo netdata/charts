@@ -1,7 +1,10 @@
-import { waitFor } from "@testing-library/react"
+import { createRef } from "react"
+import { act, waitFor } from "@testing-library/react"
 import { renderWithChart } from "@jest/testUtilities"
 import makeDefaultSDK from "@/makeDefaultSDK"
 import Sparkline from "../../correlate/sparkline"
+import DrawerTable from "../table"
+import { nameColumn } from "./columns"
 import { ContextTrend } from "./cells"
 import { loadLatest } from "./latest"
 import { summarise } from "./summary"
@@ -54,8 +57,23 @@ const makeOwner = (requests, extra = {}) => {
   return owner
 }
 
-const makeRows = children =>
-  children.map(original => ({ original, getParentRow: () => ({ original: { children } }) }))
+const makeRows = (chart, children) => {
+  const tableRef = createRef()
+  const group = { rowId: "group", kind: "context", count: children.length, children }
+  renderWithChart(
+    <DrawerTable
+      dataColumns={[nameColumn()]}
+      data={[group]}
+      getRowId={item => item.rowId}
+      getRowCanExpand={row => row.original.kind === "context"}
+      expanded={{ group: true }}
+      tableRef={tableRef}
+    />,
+    { chart }
+  )
+
+  return tableRef.current.getRowModel().rows
+}
 
 describe("context trend", () => {
   it("shares the batched request of the top three children, one per context and node", async () => {
@@ -105,7 +123,7 @@ describe("context trend", () => {
       const requests = []
       const chart = makeOwner(requests, scope)
 
-      await loadLatest(chart, makeRows(children), new Map())
+      await loadLatest(chart, makeRows(chart, children), new Map())
 
       expect([requests[0].after, requests[0].before]).toEqual([150, 180])
     })
@@ -122,7 +140,7 @@ describe("context trend", () => {
         { chart }
       )
       await waitFor(() => expect(requests).toHaveLength(1))
-      await loadLatest(chart, makeRows(children), new Map())
+      await loadLatest(chart, makeRows(chart, children), new Map())
 
       expect(requests).toHaveLength(1)
     })
@@ -140,5 +158,74 @@ describe("context trend", () => {
     await waitFor(() => expect(requests).toHaveLength(1))
 
     expect([requests[0].after, requests[0].before]).toEqual([100, 200])
+  })
+
+  describe("request inputs", () => {
+    const children = [child("a", "n1"), child("b", "n1")]
+    const item = { kind: "context", count: 2, children }
+    const renderers = {
+      "collapsed trend": () => <ContextTrend item={item} summary={summarise(item)} />,
+      "dimension sparkline": () => <Sparkline dimension={children[0]} dimensions={children} />,
+    }
+
+    Object.entries(renderers).forEach(([name, render]) => {
+      describe(name, () => {
+        it("refetches with the new grouping method", async () => {
+          const requests = []
+          const chart = makeOwner(requests)
+
+          renderWithChart(render(), { chart })
+          await waitFor(() => expect(requests).toHaveLength(1))
+          act(() => chart.updateAttribute("groupingMethod", "max"))
+          await waitFor(() => expect(requests).toHaveLength(2))
+
+          expect(requests.map(attrs => attrs.groupingMethod)).toEqual(["average", "max"])
+        })
+
+        it("refetches with the new grouping time", async () => {
+          const requests = []
+          const chart = makeOwner(requests)
+
+          renderWithChart(render(), { chart })
+          await waitFor(() => expect(requests).toHaveLength(1))
+          act(() => chart.updateAttribute("groupingTime", 60))
+          await waitFor(() => expect(requests).toHaveLength(2))
+
+          expect(requests.map(attrs => attrs.groupingTime)).toEqual([5, 60])
+        })
+
+        it("uses the window the scan used while the live window moves", async () => {
+          const requests = []
+          const chart = makeOwner(requests, {
+            after: -300,
+            before: 0,
+          })
+          chart.updateAttribute("correlate.window", [111, 222])
+          chart.getRoot().updateAttribute("fetchAt", Date.now() + 60000)
+
+          renderWithChart(render(), { chart })
+          await waitFor(() => expect(requests).toHaveLength(1))
+
+          expect([requests[0].after, requests[0].before]).toEqual([111, 222])
+        })
+
+        it("does not refetch when the chart is hovered and left in live mode", async () => {
+          const requests = []
+          const chart = makeOwner(requests, { after: -300, before: 0 })
+          chart.getRoot().updateAttribute("fetchAt", Date.now())
+
+          renderWithChart(render(), { chart })
+          await waitFor(() => expect(requests).toHaveLength(1))
+          act(() => chart.updateAttributes({ hovering: true, renderedAt: Date.now() - 20000 }))
+          await act(async () => {})
+          act(() => chart.updateAttributes({ hovering: false, hoverX: null, renderedAt: null }))
+          await act(async () => {})
+
+          expect(requests).toHaveLength(1)
+          expect(requests[0].after).toBeGreaterThan(0)
+          expect(requests[0].before).toBeGreaterThan(requests[0].after)
+        })
+      })
+    })
   })
 })

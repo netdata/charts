@@ -96,6 +96,41 @@ describe("Modern statistics", () => {
     expect(screen.queryByText("user")).not.toBeInTheDocument()
   })
 
+  it("finds a series by a name that changes while its id stays", async () => {
+    const { chart, user } = await renderStatistics()
+
+    await user.type(screen.getByPlaceholderText("Search"), "renamed")
+    await waitFor(() => expect(screen.queryAllByTestId(/^netdata-table-row/)).toHaveLength(0))
+
+    const viewDimensions = chart.getAttribute("viewDimensions")
+    act(() => {
+      chart.updateAttribute("viewDimensions", {
+        ...viewDimensions,
+        names: viewDimensions.names.map((name, index) =>
+          viewDimensions.ids[index] === "user" ? "renamed" : name
+        ),
+      })
+    })
+
+    await waitFor(() => expect(screen.getAllByTestId(/^netdata-table-row/)).toHaveLength(1))
+  })
+
+  it("sorts the name column by the displayed name", async () => {
+    const { chart } = await renderStatistics()
+    const viewDimensions = chart.getAttribute("viewDimensions")
+    chart.updateAttribute("viewDimensions", {
+      ...viewDimensions,
+      names: viewDimensions.names.map((name, index) =>
+        viewDimensions.ids[index] === "user" ? "Alpha" : "Zulu"
+      ),
+    })
+
+    const { sortingFn } = labelColumn(chart)
+
+    expect(sortingFn({ original: "user" }, { original: "system" })).toBeLessThan(0)
+    expect(sortingFn({ original: "system" }, { original: "user" })).toBeGreaterThan(0)
+  })
+
   it("draws the table without an outer border box", async () => {
     await renderStatistics()
     const table = screen.getByTestId("chart-values-table-container").firstElementChild

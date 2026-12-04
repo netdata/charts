@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Flex, TextSmall, TextMicro, Button, IconButton, getSizeBy } from "@netdata/netdata-ui"
 import styled from "styled-components"
 import Tooltip from "@/components/tooltip"
-import useData from "./useData"
+import useData, { mixedUnitsNote } from "./useData"
 import { formatRange } from "../format"
 import { hasSharedVolume, getComparedUnits } from "@/helpers/statistics"
 import { useChart, useAttributeValue, useVisibleDimensionIds } from "@/components/provider"
@@ -184,7 +184,7 @@ const ComparisonCard = ({ period, dimensionId, loading, showAdvanced, showVolume
 
 const Compare = () => {
   const chart = useChart()
-  const { periods, dimensionId, loading, error } = useData()
+  const { periods, dimensionId, mixedUnits, loading, error } = useData()
   const [showCustomForm, setShowCustomForm] = useState(false)
   const showAllStats = useAttributeValue("drawer.showAdvancedStats", false)
   const tab = useAttributeValue("drawer.tab", "window")
@@ -206,6 +206,7 @@ const Compare = () => {
 
   return (
     <Flex column gap={3}>
+      {mixedUnits && <TextSmall color="textDescription">{mixedUnitsNote}</TextSmall>}
       <GridContainer data-testid="comparison-grid">
         {periods.map(period => (
           <ComparisonCard

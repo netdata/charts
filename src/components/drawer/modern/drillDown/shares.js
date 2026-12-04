@@ -1,3 +1,5 @@
+import { hasMixedUnits } from "./totals"
+
 const isNumber = value => typeof value === "number" && Number.isFinite(value)
 
 export const getShares = rows => {
@@ -9,13 +11,17 @@ export const getShares = rows => {
   return contributions.map(value => (total ? (value / total) * 100 : 0))
 }
 
-const withShares = rows => {
-  const shares = getShares(rows)
+export const siblingsMixUnits = (rows, chart) => rows.length > 1 && hasMixedUnits(rows, chart)
+
+const withShares = (rows, chart) => {
+  const mixedUnitSiblings = siblingsMixUnits(rows, chart)
+  const shares = mixedUnitSiblings ? rows.map(() => null) : getShares(rows)
 
   return rows.map((row, index) => ({
     ...row,
     share: shares[index],
-    ...(row.children && { children: withShares(row.children) }),
+    ...(mixedUnitSiblings && { mixedUnitSiblings }),
+    ...(row.children && { children: withShares(row.children, chart) }),
   }))
 }
 

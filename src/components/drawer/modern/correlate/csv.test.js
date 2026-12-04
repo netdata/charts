@@ -1,5 +1,7 @@
+import { createRef } from "react"
 import { makeTestChart, renderWithChart } from "@jest/testUtilities"
 import makeDefaultSDK from "@/makeDefaultSDK"
+import DrawerTable from "../table"
 import { nameColumn, correlationColumn, changeColumn, sparklineColumn } from "./columns"
 import { formatLatest } from "../../valueFormat"
 import { loadLatest } from "./latest"
@@ -33,8 +35,33 @@ const context = overrides => ({
 
 const { chart } = makeTestChart({ attributes: { locale: "en-US" } })
 
-const exported = (column, item) =>
-  column.accessorFn?.(item) || column.renderString({ original: item })
+const getRowId = item => item.rowId
+const getRowCanExpand = row => row.original.kind === "context"
+
+const renderTable = (tableChart, columns, data, props) => {
+  const tableRef = createRef()
+  const view = renderWithChart(
+    <DrawerTable
+      dataColumns={columns}
+      data={data}
+      getRowId={getRowId}
+      getRowCanExpand={getRowCanExpand}
+      tableRef={tableRef}
+      {...props}
+    />,
+    { chart: tableChart }
+  )
+
+  return { ...view, getRows: () => tableRef.current.getRowModel().rows }
+}
+
+const exported = (column, item) => {
+  const { getRows, unmount } = renderTable(chart, [column], [item])
+  const [row] = getRows()
+  const text = column.accessorFn?.(item) || column.renderString(row)
+  unmount()
+  return text
+}
 
 describe("correlate csv", () => {
   it("writes the metric with its node and context", () => {
@@ -95,7 +122,13 @@ describe("correlate csv", () => {
   })
 
   it("sorts the numbers by their value", () => {
-    const sort = (column, a, b) => column.sortingFn({ original: a }, { original: b })
+    const sort = (column, a, b) => {
+      const { getRows, unmount } = renderTable(chart, [column], [a, { ...b, rowId: "other" }])
+      const [rowA, rowB] = getRows()
+      const result = column.sortingFn(rowA, rowB)
+      unmount()
+      return result
+    }
 
     expect(sort(correlationColumn(chart), dimension({ correlationWeight: 0.5 }), dimension())).toBe(
       1
@@ -112,13 +145,9 @@ describe("correlate csv", () => {
   })
 
   describe("matches the displayed cell", () => {
-    const displayed = (column, item, row = { original: item, depth: 0 }) => {
-      const Cell = column.cell
-      const chart = makeDefaultSDK().makeChart({ attributes: { locale: "en-US" } })
-      const { container, unmount } = renderWithChart(
-        <Cell row={{ ...row, getCanExpand: () => false }} />,
-        { chart }
-      )
+    const displayed = (column, item) => {
+      const tableChart = makeDefaultSDK().makeChart({ attributes: { locale: "en-US" } })
+      const { container, unmount } = renderTable(tableChart, [column], [item])
       const text = container.textContent
       unmount()
       return text.replace(/−/g, "-")
@@ -143,27 +172,25 @@ describe("correlate csv", () => {
     })
 
     it("shows a typographic minus on screen while writing an ASCII one", () => {
-      const Cell = changeColumn(chart).cell
-      const row = { original: dimension({ percentChange: -30 }), depth: 0 }
-      const { container } = renderWithChart(<Cell row={{ ...row, getCanExpand: () => false }} />, {
+      const { container } = renderTable(
         chart,
-      })
+        [changeColumn(chart)],
+        [dimension({ percentChange: -30 })]
+      )
 
       expect(container.textContent).toContain("−30.0%")
     })
 
     it("labels the spread of a context's changes with the shown format", () => {
-      const Cell = changeColumn(chart).cell
       const children = [
         dimension({ rowId: "a", percentChange: 12.345678 }),
         dimension({ rowId: "b", percentChange: -12.345678 }),
       ]
-      const row = { original: context({ children }), depth: 0 }
-      const { getByRole } = renderWithChart(<Cell row={{ ...row, getCanExpand: () => false }} />, {
-        chart,
-      })
+      const { getByRole } = renderTable(chart, [changeColumn(chart)], [context({ children })])
 
-      expect(getByRole("img").getAttribute("aria-label")).toBe("2 changes from −12.3% to +12.3%")
+      expect(getByRole("img", { name: /changes from/ }).getAttribute("aria-label")).toBe(
+        "2 changes from −12.3% to +12.3%"
+      )
     })
   })
 
@@ -238,10 +265,14 @@ const makeOwner = getChart => {
   return owner
 }
 
-const asRow = (item, siblings) => ({
-  original: item,
-  getParentRow: () => ({ original: { children: siblings } }),
-})
+const makeRows = (owner, siblings, extra = []) => {
+  const group = context({ children: siblings })
+  const { getRows } = renderTable(owner, [nameColumn()], [group, ...extra], {
+    expanded: { [group.rowId]: true },
+  })
+
+  return getRows()
+}
 
 describe("correlate latest values", () => {
   it("formats the last point with its unit", async () => {
@@ -261,11 +292,7 @@ describe("correlate latest values", () => {
     const siblings = [dimension(), dimension({ rowId: "second", dimension: "free" })]
     const latest = new Map()
 
-    await loadLatest(
-      owner,
-      [...siblings.map(item => asRow(item, siblings)), asRow(context(), [])],
-      latest
-    )
+    await loadLatest(owner, makeRows(owner, siblings), latest)
 
     expect(requests).toEqual([["free", "used"]])
     expect([...latest.keys()].sort()).toEqual(["dimension-row", "second"])
@@ -280,7 +307,7 @@ describe("correlate latest values", () => {
     const item = dimension()
     const latest = new Map()
 
-    await loadLatest(owner, [asRow(item, [item])], latest)
+    await loadLatest(owner, makeRows(owner, [item]), latest)
 
     expect(latest.get("dimension-row")).toBe("-")
   })

@@ -1,8 +1,15 @@
 import { useEffect, useMemo } from "react"
-import { useChart, useAttributeValue, useDrawerAction } from "@/components/provider"
+import {
+  useChart,
+  useAttributeValue,
+  useDrawerAction,
+  useVisibleDimensionIds,
+} from "@/components/provider"
 import { fetchComparisonData } from "./dataFetcher"
 import { getComparedUnits, getSharedUnit } from "@/helpers/statistics"
 import { calculateStats, calculateComparisons, blankStats } from "./calculations"
+
+export const mixedUnitsNote = "Select dimensions with the same unit to compare."
 
 export default () => {
   const chart = useChart()
@@ -17,14 +24,13 @@ export default () => {
   const mainLoaded = useAttributeValue("loaded")
   const mainLoading = useAttributeValue("loading")
   const mainError = useAttributeValue("error")
-  const legendSelection = useAttributeValue("selectedLegendDimensions")
+  const visibleDimensionIds = useVisibleDimensionIds()
+  const comparable = getSharedUnit(getComparedUnits(chart, visibleDimensionIds)) !== null
 
   const { periods, dimensionId, mixedUnits } = useMemo(() => {
     if (!rawPeriods?.length) return { periods: [], dimensionId: undefined, mixedUnits: false }
 
-    const visibleIds = chart.getDimensionIds().length ? chart.getVisibleDimensionIds() : null
-    const comparable =
-      getSharedUnit(getComparedUnits(chart, chart.getVisibleDimensionIds())) !== null
+    const visibleIds = chart.getDimensionIds().length ? visibleDimensionIds : null
     const baseHighlightRange = tab === "selectedArea" ? overlays?.highlight?.range : null
 
     const periodsWithStats = rawPeriods.map(period => {
@@ -57,7 +63,7 @@ export default () => {
       dimensionId: visibleIds?.[0],
       mixedUnits: !comparable,
     }
-  }, [rawPeriods, tab, overlays?.highlight?.range, legendSelection])
+  }, [rawPeriods, tab, overlays?.highlight?.range, visibleDimensionIds, comparable])
 
   useEffect(() => {
     if (drawerAction !== "compare" && drawerAction !== "overview") return

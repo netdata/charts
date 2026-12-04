@@ -1,5 +1,5 @@
 import { useMemo } from "react"
-import { useAttributeValue } from "@/components/provider"
+import { useAttributeValue, useChart } from "@/components/provider"
 import { getAlias } from "@/helpers/units"
 import { getPointValue } from "@/sdk/makeChart/getPointValue"
 import { normalizeDataQueryUnits } from "@/sdk/dataQuery/response"
@@ -62,14 +62,81 @@ const rangeOf = (tab, overlays) => {
   return range ? { after: range[0], before: range[1] } : {}
 }
 
-export const getSparklineRange = chart =>
-  rangeOf(chart.getAttribute("drawer.tab", "window"), chart.getAttribute("overlays"))
+const makeSparklineInputs = (chart, values) => {
+  const { tab, overlays, after, before, scanWindow, ...rest } = values
+  const range = rangeOf(tab, overlays)
+  const [scanAfter, scanBefore] = scanWindow || []
+  let window = { after, before }
 
-export const useSparklineRange = () => {
+  if (range.after !== undefined) window = range
+  else if (scanAfter !== undefined) window = { after: scanAfter, before: scanBefore }
+  else if (after <= 0) {
+    const [start, end] = chart.getDateWindow()
+    window = { after: Math.floor(start / 1000), before: Math.ceil(end / 1000) }
+  }
+
+  return { ...rest, ...window, renderedAt: null, liveAnchor: null }
+}
+
+export const getSparklineInputs = chart =>
+  makeSparklineInputs(chart, {
+    tab: chart.getAttribute("drawer.tab", "window"),
+    overlays: chart.getAttribute("overlays"),
+    after: chart.getAttribute("after"),
+    before: chart.getAttribute("before"),
+    scanWindow: chart.getAttribute("correlate.window"),
+    points: chart.getAttribute("points"),
+    aggregationMethod: chart.getAttribute("correlate.aggregation", "average"),
+    groupingMethod: chart.getAttribute("groupingMethod"),
+    groupingTime: chart.getAttribute("groupingTime"),
+    host: chart.getAttribute("host"),
+    agent: chart.getAttribute("agent"),
+  })
+
+export const useSparklineInputs = () => {
+  const chart = useChart()
   const tab = useAttributeValue("drawer.tab", "window")
   const overlays = useAttributeValue("overlays")
+  const after = useAttributeValue("after")
+  const before = useAttributeValue("before")
+  const scanWindow = useAttributeValue("correlate.window")
+  const points = useAttributeValue("points")
+  const aggregationMethod = useAttributeValue("correlate.aggregation", "average")
+  const groupingMethod = useAttributeValue("groupingMethod")
+  const groupingTime = useAttributeValue("groupingTime")
+  const host = useAttributeValue("host")
+  const agent = useAttributeValue("agent")
 
-  return useMemo(() => rangeOf(tab, overlays), [tab, overlays])
+  return useMemo(
+    () =>
+      makeSparklineInputs(chart, {
+        tab,
+        overlays,
+        after,
+        before,
+        scanWindow,
+        points,
+        aggregationMethod,
+        groupingMethod,
+        groupingTime,
+        host,
+        agent,
+      }),
+    [
+      chart,
+      tab,
+      overlays,
+      after,
+      before,
+      scanWindow,
+      points,
+      aggregationMethod,
+      groupingMethod,
+      groupingTime,
+      host,
+      agent,
+    ]
+  )
 }
 
 export const getSparklineRequestKey = attrs =>
@@ -121,7 +188,7 @@ export const getSparklineBatchAttributes = (chart, dimensions, overrides = {}) =
 
   return {
     after: overrides.after ?? chart.getAttribute("after"),
-    agent: chart.getAttribute("agent"),
+    agent: overrides.agent ?? chart.getAttribute("agent"),
     aggregationMethod:
       overrides.aggregationMethod ?? chart.getAttribute("correlate.aggregation", "average"),
     before: overrides.before ?? chart.getAttribute("before"),
@@ -130,15 +197,19 @@ export const getSparklineBatchAttributes = (chart, dimensions, overrides = {}) =
     eliminateZeroDimensions: false,
     groupBy: ["dimension"],
     groupByLabel: [],
-    groupingMethod: chart.getAttribute("groupingMethod"),
-    groupingTime: chart.getAttribute("groupingTime"),
-    host: chart.getAttribute("host"),
-    liveAnchor: overrides.liveAnchor ?? chart.getAttribute("liveAnchor"),
+    groupingMethod: overrides.groupingMethod ?? chart.getAttribute("groupingMethod"),
+    groupingTime: overrides.groupingTime ?? chart.getAttribute("groupingTime"),
+    host: overrides.host ?? chart.getAttribute("host"),
+    liveAnchor: hasOwn(overrides, "liveAnchor")
+      ? overrides.liveAnchor
+      : chart.getAttribute("liveAnchor"),
     nodesScope: [first.nodeId],
     points: Math.min(points || maxSparklinePoints, maxSparklinePoints),
     postGroupBy: [],
     postGroupByLabel: [],
-    renderedAt: overrides.renderedAt ?? chart.getAttribute("renderedAt"),
+    renderedAt: hasOwn(overrides, "renderedAt")
+      ? overrides.renderedAt
+      : chart.getAttribute("renderedAt"),
     selectedContexts: [],
     selectedDimensions: uniqueSorted(dimensions.map(item => item.dimension)),
     selectedInstances: [],

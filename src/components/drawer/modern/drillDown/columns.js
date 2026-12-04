@@ -39,6 +39,10 @@ const minExplanation =
   "Lowest value in the window. For a group: not available, as the lowest total needs every moment."
 const maxExplanation =
   "Highest value in the window. For a group: not available, as the highest total needs every moment."
+const mixedUnitsExplanation =
+  "Not available for a group: its members have different units, so their averages can't be added."
+const mixedUnitSharesExplanation =
+  "Not available: these rows have different units, so their shares can't be compared."
 const avgExplanation =
   "Average value over the window, in the chart's unit. For a group: the total across its members, the sum of their averages."
 const noGroupExtremeExplanation =
@@ -145,10 +149,21 @@ const ShareCell = ({ value, color, text }) => (
   </Flex>
 )
 
+const Unavailable = ({ explanation }) => (
+  <Flex width="100%" justifyContent="end">
+    <Explain content={explanation}>
+      <TextSmall color="textLite">-</TextSmall>
+    </Explain>
+  </Flex>
+)
+
 const SiblingShareCell = ({ row }) => {
   const chart = useChart()
   const theme = useTheme()
   const value = getShare(row.original) || 0
+
+  if (row.original.mixedUnitSiblings)
+    return <Unavailable explanation={mixedUnitSharesExplanation} />
 
   return (
     <ShareCell
@@ -172,12 +187,14 @@ const AnomalyCell = ({ row }) => {
   )
 }
 
+const shareString = (chart, item) => (item.mixedUnitSiblings ? "-" : formatShare(chart, item.share))
+
 export const contributionColumn = chart => ({
   id: "contribution",
   header: makeHeader("Share", shareExplanation),
   headerString: () => "Share (%)",
-  accessorFn: item => formatShare(chart, item.share),
-  renderString: row => formatShare(chart, row.original.share),
+  accessorFn: item => shareString(chart, item),
+  renderString: row => shareString(chart, row.original),
   enableGlobalFilter: false,
   size: valueColumnSize,
   minSize: valueColumnMinSize,
@@ -206,8 +223,8 @@ const isGroup = item => Boolean(item.isGroupNode)
 
 const statColumn = (chart, id, label, key, explanation, { groupHasNone = false } = {}) => {
   const getStat = item => item.timeframe?.[key]
-  const asString = item =>
-    valueString(chart, getStat(item), { dimensionId: item.groupedBy?.dimension })
+  const getDimensionId = item => (isGroup(item) ? item.unitDimensionId : item.groupedBy?.dimension)
+  const asString = item => valueString(chart, getStat(item), { dimensionId: getDimensionId(item) })
 
   return {
     id,
@@ -224,20 +241,18 @@ const statColumn = (chart, id, label, key, explanation, { groupHasNone = false }
       const unavailable =
         groupHasNone && isGroup(row.original)
           ? noGroupExtremeExplanation
-          : getStat(row.original) == null && row.original.timeframe?.crossesZero
-            ? crossesZeroExplanation
-            : null
+          : row.original.mixedUnits
+            ? mixedUnitsExplanation
+            : getStat(row.original) == null && row.original.timeframe?.crossesZero
+              ? crossesZeroExplanation
+              : null
 
       return unavailable ? (
-        <Flex width="100%" justifyContent="end">
-          <Explain content={unavailable}>
-            <TextSmall color="textLite">-</TextSmall>
-          </Explain>
-        </Flex>
+        <Unavailable explanation={unavailable} />
       ) : (
         <ValueWithUnit
           value={getStat(row.original)}
-          dimensionId={row.original.groupedBy?.dimension}
+          dimensionId={getDimensionId(row.original)}
           color="textLite"
         />
       )

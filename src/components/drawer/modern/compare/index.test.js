@@ -492,6 +492,22 @@ describe("Modern compare", () => {
       expect(change).not.toHaveTextContent("No earlier data")
     })
 
+    it("explains in the compare tab why there are no totals", () => {
+      renderMixed(["pct", "rate"])
+
+      expect(
+        screen.getByText("Select dimensions with the same unit to compare.")
+      ).toBeInTheDocument()
+    })
+
+    it("does not explain mixed units when one unit is compared", () => {
+      renderMixed(["rate"])
+
+      expect(
+        screen.queryByText("Select dimensions with the same unit to compare.")
+      ).not.toBeInTheDocument()
+    })
+
     it("shows no totals and no volume when the compared dimensions differ in unit", () => {
       renderMixed(["pct", "rate"])
 
@@ -499,7 +515,53 @@ describe("Modern compare", () => {
 
       expect(within(base).queryAllByTestId("comparison-stat-unit")).toHaveLength(0)
       expect(within(base).queryByText("Volume")).not.toBeInTheDocument()
+      const cells = within(base).getAllByTestId("comparison-stat-value")
+      expect(cells.length).toBeGreaterThanOrEqual(3)
+      cells.forEach(cell => expect(cell.textContent).toBe(""))
       expect(within(earlier).queryAllByTestId("comparison-change")).toHaveLength(0)
+    })
+  })
+
+  describe("overview change when earlier periods fail", () => {
+    const failed = [
+      periods[0],
+      period("24h", "24 hours before", [], { payload: null, error: "boom" }),
+    ]
+
+    const renderOverview = attributes =>
+      renderWithChart(<Overview />, {
+        attributes: {
+          designFlavour: "modern",
+          locale: "en-US",
+          compareLoading: false,
+          comparePeriods: failed,
+          compareError: null,
+          drawer: { action: "overview", tab: "window" },
+          ...attributes,
+        },
+      })
+
+    it("says the earlier periods could not load when a period failed", async () => {
+      renderOverview()
+
+      const change = await screen.findByTestId("drawer-overview-change")
+      expect(change).toHaveTextContent("Couldn't load earlier periods.")
+      expect(change).not.toHaveTextContent("No earlier data")
+    })
+
+    it("says the earlier periods could not load when the whole fetch failed", async () => {
+      renderOverview({ comparePeriods: [], compareError: "Network connection failed" })
+
+      const change = await screen.findByTestId("drawer-overview-change")
+      expect(change).toHaveTextContent("Couldn't load earlier periods.")
+      expect(change).not.toHaveTextContent("No earlier data")
+    })
+
+    it("still says there is no earlier data when nothing failed", async () => {
+      renderOverview({ comparePeriods: [periods[0]] })
+
+      const change = await screen.findByTestId("drawer-overview-change")
+      expect(change).toHaveTextContent("No earlier data to compare this window with.")
     })
   })
 })

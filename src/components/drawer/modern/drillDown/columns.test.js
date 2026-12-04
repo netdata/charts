@@ -55,6 +55,12 @@ describe("drill down csv", () => {
     expect(exported(column, { ...original, share: 0 })).toBe("0")
   })
 
+  it("writes a dash for a share of siblings whose units differ", async () => {
+    const column = contributionColumn(await makeChart())
+
+    expect(exported(column, { ...original, share: null, mixedUnitSiblings: true })).toBe("-")
+  })
+
   it("writes the anomaly rate with one decimal", async () => {
     const column = anomalyRateColumn(await makeChart())
 

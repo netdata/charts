@@ -1,4 +1,4 @@
-import { act } from "@testing-library/react"
+import { act, waitFor } from "@testing-library/react"
 import { renderHookWithChart } from "@jest/testUtilities"
 import useData from "./useData"
 
@@ -27,5 +27,72 @@ describe("drill down useData", () => {
     act(() => chart.updateAttribute("abs", false))
 
     expect(result.current.hierarchicalData[0].timeframe.avg).toBe(-2.94)
+  })
+
+  describe("requests", () => {
+    const makeRequests = () => {
+      const calls = []
+      const getWeights = (chart, { signal }) =>
+        new Promise((resolve, reject) => {
+          const call = { signal, resolve, reject }
+          calls.push(call)
+          signal?.addEventListener("abort", () =>
+            reject(Object.assign(new Error("aborted"), { name: "AbortError" }))
+          )
+        })
+      return { calls, getWeights }
+    }
+
+    const setup = (attributes = {}) => {
+      const requests = makeRequests()
+      const view = renderHookWithChart(() => useData(), {
+        getWeights: requests.getWeights,
+        attributes: {
+          designFlavour: "modern",
+          drawer: { action: "drillDown" },
+          ...attributes,
+        },
+      })
+      return { ...view, ...requests }
+    }
+
+    it.each([
+      ["selectedNodes", ["node-a"]],
+      ["selectedInstances", ["inst-a"]],
+      ["selectedDimensions", ["dim-a"]],
+      ["selectedLabels", ["label:a"]],
+      ["aggregationMethod", "max"],
+      ["groupingMethod", "max"],
+    ])("fetches again when %s changes", (name, value) => {
+      const { calls, chart } = setup()
+
+      expect(calls).toHaveLength(1)
+
+      act(() => chart.updateAttribute(name, value))
+
+      expect(calls).toHaveLength(2)
+    })
+
+    it("does not fetch again for a tab switch that sends the same request", () => {
+      const { calls, chart } = setup()
+
+      act(() => chart.updateAttribute("drawer.tab", "selectedArea"))
+
+      expect(calls).toHaveLength(1)
+    })
+
+    it("keeps newer data when a superseded response arrives late", async () => {
+      const { calls, chart } = setup()
+      const stale = { result: [], request: { stale: true } }
+      const fresh = { result: [], request: { fresh: true } }
+
+      act(() => chart.updateAttribute("selectedNodes", ["node-a"]))
+      expect(calls).toHaveLength(2)
+
+      await act(async () => calls[1].resolve(fresh))
+      await act(async () => calls[0].resolve(stale))
+
+      await waitFor(() => expect(chart.getAttribute("drilldown.data")).toBe(fresh))
+    })
   })
 })

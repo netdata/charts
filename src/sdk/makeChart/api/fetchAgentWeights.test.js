@@ -111,6 +111,22 @@ describe("fetchAgentWeights", () => {
     expect(urlParams.get("baseline_before")).toBe("3000")
   })
 
+  it.each(["volume", "ks2"])(
+    "sends the highlight window with the adaptive %s baseline",
+    async method => {
+      await fetchAgentWeights(chart, {
+        attrs: { method, highlightAfter: 100000, highlightBefore: 103600 },
+      })
+
+      const urlParams = new URLSearchParams(global.fetch.mock.calls[0][0].split("?")[1])
+
+      expect(urlParams.get("after")).toBe("100000")
+      expect(urlParams.get("before")).toBe("103600")
+      expect(urlParams.get("baseline_after")).toBe("92800")
+      expect(urlParams.get("baseline_before")).toBe("100000")
+    }
+  )
+
   it("keeps explicit baselines for value weights", async () => {
     await fetchAgentWeights(chart, {
       attrs: {

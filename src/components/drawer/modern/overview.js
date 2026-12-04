@@ -1,12 +1,17 @@
 import { useMemo } from "react"
 import { useTheme } from "styled-components"
 import { Button, Flex, TextSmall, getColor } from "@netdata/netdata-ui"
-import { useAttributeValue, useChart, usePayload } from "@/components/provider"
+import {
+  useAttributeValue,
+  useChart,
+  usePayload,
+  useVisibleDimensionIds,
+} from "@/components/provider"
 import { formatReadout } from "@/components/modern/format"
 import { SmallNumeral } from "@/components/modern/numerals"
 import { DeltaPill } from "@/components/modern/table/columns"
 import Meter from "@/components/modern/table/meter"
-import useCompareData from "../compare/useData"
+import useCompareData, { mixedUnitsNote } from "../compare/useData"
 import useDrillDownData from "../drillDown/useData"
 import useCorrelateData from "../correlate/useData"
 import { actions, tabs } from "../constants"
@@ -28,6 +33,7 @@ import {
   getPeakTarget,
   getRangeAround,
   getTopContributors,
+  contributorsMixUnits,
   getTopRelated,
 } from "./summary"
 
@@ -46,7 +52,14 @@ const useChangeExplanation = dimensionId => {
   }
 }
 
-const ChangeCell = ({ changes, dimensionId, mixedUnits, loading }) => {
+const getEmptyChangeNote = ({ mixedUnits, failed }) =>
+  mixedUnits
+    ? mixedUnitsNote
+    : failed
+      ? "Couldn't load earlier periods."
+      : "No earlier data to compare this window with."
+
+const ChangeCell = ({ changes, dimensionId, mixedUnits, failed, loading }) => {
   const chart = useChart()
   const open = useOpen(actions.compare)
   const explain = useChangeExplanation(dimensionId)
@@ -66,13 +79,7 @@ const ChangeCell = ({ changes, dimensionId, mixedUnits, loading }) => {
       action={<Button {...actionProps} label="Compare periods" onClick={open} />}
     >
       {!latest && loading && <Bones />}
-      {!latest && !loading && (
-        <Note>
-          {mixedUnits
-            ? "Select dimensions with the same unit to compare."
-            : "No earlier data to compare this window with."}
-        </Note>
-      )}
+      {!latest && !loading && <Note>{getEmptyChangeNote({ mixedUnits, failed })}</Note>}
       {!!latest && (
         <>
           <Flex alignItems="baseline" gap={1.5} flexWrap>
@@ -104,12 +111,12 @@ const clampRange = (range, limit) =>
 export const PeakCell = ({ range, scope }) => {
   const chart = useChart()
   const payload = usePayload()
-  const legendSelection = useAttributeValue("selectedLegendDimensions")
+  const visibleDimensionIds = useVisibleDimensionIds()
   const abs = useAttributeValue("abs")
 
   const { anomaly, peak } = useMemo(
     () => getPeakTarget(chart, range),
-    [chart, payload, range?.[0], range?.[1], legendSelection, abs]
+    [chart, payload, range?.[0], range?.[1], visibleDimensionIds, abs]
   )
   const target = anomaly || peak
 
@@ -159,7 +166,17 @@ export const PeakCell = ({ range, scope }) => {
   )
 }
 
-const ContributorsCell = ({ contributors, loading, error }) => {
+const mixedUnitContributorsNote =
+  "These items have different units, so their shares can't be compared."
+
+const getEmptyContributorsNote = ({ error, mixedUnits }) =>
+  mixedUnits
+    ? mixedUnitContributorsNote
+    : error
+      ? "The breakdown did not load."
+      : "Nothing to break this window down by."
+
+const ContributorsCell = ({ contributors, mixedUnits, loading, error }) => {
   const chart = useChart()
   const open = useOpen(actions.drillDown)
   const primary = getColor("primary")({ theme: useTheme() })
@@ -178,9 +195,7 @@ const ContributorsCell = ({ contributors, loading, error }) => {
     >
       {!contributors.length && loading && <Bones />}
       {!contributors.length && !loading && (
-        <Note>
-          {error ? "The breakdown did not load." : "Nothing to break this window down by."}
-        </Note>
+        <Note>{getEmptyContributorsNote({ error, mixedUnits })}</Note>
       )}
       {contributors.map(({ id, label, share }) => (
         <Row key={id} justifyContent="between">
@@ -300,6 +315,7 @@ const RelatedCell = () =>
   useAttributeValue("correlate.requested", false) ? <RelatedResults /> : <RelatedRequest />
 
 const Overview = () => {
+  const chart = useChart()
   const compare = useCompareData()
   const drillDown = useDrillDownData()
 
@@ -307,7 +323,8 @@ const Overview = () => {
   const contributors = getTopContributors(
     drillDown.hierarchicalData,
     undefined,
-    drillDown.groupedBy
+    drillDown.groupedBy,
+    chart
   )
   const tab = useAttributeValue("drawer.tab")
   const selection = useAttributeValue("overlays")?.highlight?.range
@@ -327,11 +344,13 @@ const Overview = () => {
           changes={changes}
           dimensionId={compare.dimensionId}
           mixedUnits={compare.mixedUnits}
+          failed={!!compare.error || compare.periods.some(({ isBase, error }) => !isBase && error)}
           loading={compare.loading}
         />
         <PeakCell range={onSelection ? selection : null} scope={scope} />
         <ContributorsCell
           contributors={contributors}
+          mixedUnits={contributorsMixUnits(drillDown.hierarchicalData, chart)}
           loading={drillDown.loading}
           error={drillDown.error}
         />

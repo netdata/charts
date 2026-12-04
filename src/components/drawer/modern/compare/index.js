@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Button, CopyToClipboard, Flex, TextMicro } from "@netdata/netdata-ui"
-import useData from "../../compare/useData"
+import useData, { mixedUnitsNote } from "../../compare/useData"
 import { formatRange } from "../../format"
 import { hasSharedVolume, getComparedUnits } from "@/helpers/statistics"
 import { useChart, useAttributeValue, useVisibleDimensionIds } from "@/components/provider"
@@ -176,7 +176,7 @@ const PeriodCell = ({ period, periods, base, dimensionId, loading, showAdvanced,
 
 const Compare = () => {
   const chart = useChart()
-  const { periods, dimensionId, loading, error } = useData()
+  const { periods, dimensionId, mixedUnits, loading, error } = useData()
   const [adding, setAdding] = useState(false)
   const showAllStats = useAttributeValue("drawer.showAdvancedStats", false)
   const showVolume = hasSharedVolume(getComparedUnits(chart, useVisibleDimensionIds()))
@@ -197,31 +197,40 @@ const Compare = () => {
     )
 
   return (
-    <Findings data-testid="comparison-grid">
-      {periods.map(period => (
-        <PeriodCell
-          key={period.id}
-          period={period}
-          periods={periods}
-          base={periods.find(({ isBase }) => isBase)}
-          dimensionId={dimensionId}
-          loading={loading}
-          showAdvanced={showAllStats}
-          showVolume={showVolume}
-        />
-      ))}
-      {adding ? (
-        <CustomPeriodForm onSubmit={addCustomPeriod} onCancel={() => setAdding(false)} />
-      ) : (
-        <Cell
-          title="Custom"
-          data-testid="custom-period-card"
-          action={<Button {...actionProps} label="Add a period" onClick={() => setAdding(true)} />}
-        >
-          <Note>Compare with any earlier period you choose.</Note>
-        </Cell>
+    <Flex column>
+      {mixedUnits && (
+        <Flex padding={[3, 4]} background="cardBackground">
+          <Note>{mixedUnitsNote}</Note>
+        </Flex>
       )}
-    </Findings>
+      <Findings data-testid="comparison-grid">
+        {periods.map(period => (
+          <PeriodCell
+            key={period.id}
+            period={period}
+            periods={periods}
+            base={periods.find(({ isBase }) => isBase)}
+            dimensionId={dimensionId}
+            loading={loading}
+            showAdvanced={showAllStats}
+            showVolume={showVolume}
+          />
+        ))}
+        {adding ? (
+          <CustomPeriodForm onSubmit={addCustomPeriod} onCancel={() => setAdding(false)} />
+        ) : (
+          <Cell
+            title="Custom"
+            data-testid="custom-period-card"
+            action={
+              <Button {...actionProps} label="Add a period" onClick={() => setAdding(true)} />
+            }
+          >
+            <Note>Compare with any earlier period you choose.</Note>
+          </Cell>
+        )}
+      </Findings>
+    </Flex>
   )
 }
 

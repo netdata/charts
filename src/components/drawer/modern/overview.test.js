@@ -119,10 +119,9 @@ const weightRow = (context, now, baseline) => ({
   ],
 })
 
-const renderRelated = async result => {
-  const originalFetch = global.fetch
-  global.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve(weights(result)) })
+const renderRelated = result => {
   const { chart } = makeTestChart({
+    getWeights: () => Promise.resolve(weights(result)),
     attributes: {
       designFlavour: "modern",
       locale: "en-US",
@@ -131,33 +130,22 @@ const renderRelated = async result => {
     },
   })
   renderWithChart(<RelatedResults />, { chart })
-  return () => {
-    global.fetch = originalFetch
-  }
 }
 
 describe("Overview changed the most", () => {
   it("lists a metric that dropped from 10 to 0 as -100.0%", async () => {
-    const restore = await renderRelated([weightRow("disk.io", 0, 10)])
+    renderRelated([weightRow("disk.io", 0, 10)])
 
-    try {
-      const cell = screen.getByTestId("drawer-overview-related")
-      await waitFor(() => expect(cell).toHaveTextContent("disk.io"))
-      expect(cell).toHaveTextContent("−100.0%")
-      expect(cell).not.toHaveTextContent("No metric changed noticeably")
-    } finally {
-      restore()
-    }
+    const cell = screen.getByTestId("drawer-overview-related")
+    await waitFor(() => expect(cell).toHaveTextContent("disk.io"))
+    expect(cell).toHaveTextContent("−100.0%")
+    expect(cell).not.toHaveTextContent("No metric changed noticeably")
   })
 
   it("says nothing changed when the only result has no baseline", async () => {
-    const restore = await renderRelated([weightRow("disk.io", 4, 0)])
+    renderRelated([weightRow("disk.io", 4, 0)])
 
-    try {
-      const cell = screen.getByTestId("drawer-overview-related")
-      await waitFor(() => expect(cell).toHaveTextContent("No metric changed noticeably"))
-    } finally {
-      restore()
-    }
+    const cell = screen.getByTestId("drawer-overview-related")
+    await waitFor(() => expect(cell).toHaveTextContent("No metric changed noticeably"))
   })
 })

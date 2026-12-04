@@ -49,42 +49,39 @@ const requestInputs = [
   "agent",
 ]
 
-const getLiveAnchor = chart => {
-  const { renderedAt, fetchStartedAt } = chart.getAttributes()
-  return Math.ceil((renderedAt || fetchStartedAt || Date.now()) / 1000)
-}
-
-const getTimeRange = (chart, { selection, onSelection, anchor }) => {
+const getTimeRange = (selection, onSelection, dateWindow) => {
   if (onSelection) {
     const [highlightAfter, highlightBefore] = selection
     return { highlightAfter, highlightBefore }
   }
 
-  const { after, before } = chart.getAttributes()
-
-  if (after < 0) return { highlightAfter: anchor + after, highlightBefore: anchor + before }
-
-  return { highlightAfter: after, highlightBefore: before }
+  const [start, end] = dateWindow
+  return { highlightAfter: Math.floor(start / 1000), highlightBefore: Math.ceil(end / 1000) }
 }
 
 export const correlationPoints = 500
 
-export const getCorrelationRequest = (chart, { anchor = getLiveAnchor(chart), ...scope } = {}) => {
+export const getCorrelationRequest = (
+  chart,
+  { selection, onSelection, dateWindow = chart.getDateWindow() } = {}
+) => {
   const method = chart.getAttribute("correlate.method", "volume")
   const attrs = {
     ...getCorrelationQueryAttributes({
-      timeRange: getTimeRange(chart, { ...scope, anchor }),
+      timeRange: getTimeRange(selection, onSelection, dateWindow),
       method,
       aggregation: chart.getAttribute("correlate.aggregation", "average"),
       dataType: chart.getAttribute("correlate.dataType", ""),
       nodesScope: chart.getFilteredAvailableNodeIds(),
     }),
-    liveRequestBefore: anchor,
+    liveRequestBefore: Math.ceil(dateWindow[1] / 1000),
     ...(method !== "ks2" && { points: correlationPoints }),
   }
   const { host, agent } = chart.getAttributes()
+  const { highlightAfter, highlightBefore } = getTimeRange(selection, onSelection, dateWindow)
   return {
     attrs,
+    window: [highlightAfter, highlightBefore],
     key: JSON.stringify({ host, agent: !!agent, payload: getChartWeightsPayload(chart, attrs) }),
   }
 }
@@ -106,12 +103,16 @@ const useData = () => {
   const nodesById = useAttributeValue("nodesById")
   const contextScope = useAttributeValue("contextScope", [])
 
-  const fetchWeights = async (signal, { attrs, key }) => {
+  const fetchWeights = async (signal, { attrs, key, window }) => {
     try {
       const response = await fetchChartWeights(chart, { attrs, signal })
 
       if (!signal.aborted) {
-        chart.updateAttributes({ "correlate.data": response, "correlate.dataKey": key })
+        chart.updateAttributes({
+          "correlate.data": response,
+          "correlate.dataKey": key,
+          "correlate.window": window,
+        })
         chart.updateAttribute("correlate.loading", false)
       }
     } catch (err) {
@@ -135,8 +136,8 @@ const useData = () => {
   const forceUpdate = useForceUpdate()
   useImmediateListener(() => chart.onAttributesChange(requestInputs, forceUpdate), [chart])
 
-  const anchor = useMemo(() => getLiveAnchor(chart), scanDeps)
-  const request = getCorrelationRequest(chart, { selection, onSelection, anchor })
+  const dateWindow = useMemo(() => chart.getDateWindow(), scanDeps)
+  const request = getCorrelationRequest(chart, { selection, onSelection, dateWindow })
 
   const activeData = dataKey === request.key ? data : null
 
@@ -163,7 +164,7 @@ const useData = () => {
 
     chart.updateAttribute("correlate.loading", true)
 
-    fetchWeights(signal, { attrs, key })
+    fetchWeights(signal, { attrs, key, window: request.window })
 
     return () => {
       abortControllerRef.current.abort()

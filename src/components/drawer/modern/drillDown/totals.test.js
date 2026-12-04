@@ -5,6 +5,26 @@ import {
 } from "@/components/drawer/drillDown/dataTransformer"
 import withTotals from "./totals"
 
+const mixedUnitsChart = () => {
+  const { chart } = makeTestChart({
+    attributes: {
+      units: ["%", "By/s", "By/s"],
+      desiredUnits: ["auto", "auto", "auto"],
+      viewDimensions: {
+        ids: ["pct", "rate", "rate2"],
+        names: ["pct", "rate", "rate2"],
+        units: ["%", "By/s", "By/s"],
+        contexts: ["a", "b", "b"],
+      },
+      dimensionIds: ["pct", "rate", "rate2"],
+    },
+  })
+  chart.updateDimensions()
+  return chart
+}
+
+const dimensionLeaf = (dimension, avg) => leaf(dimension, avg, { groupedBy: { dimension } })
+
 const leaf = (id, avg, extra = {}) => ({
   id,
   timeframe: { min: 0, avg, max: avg * 2, sum: avg * 10, count: 10, anomaly_count: 1 },
@@ -130,7 +150,7 @@ describe("withTotals", () => {
         nm: "swing,node-1",
         v: [
           [7, 7, 7, 7, 1],
-          [-8, -1, 6, -2, 2, 0],
+          [-8, -1, 6, -3, 3, 0],
         ],
       }
       const [node] = withTotals(
@@ -159,5 +179,61 @@ describe("withTotals", () => {
     const [group] = withTotals([{ id: "node", timeframe: {}, children: [leaf("a", 2)] }])
 
     expect(group.children[0].timeframe).toEqual(leaf("a", 2).timeframe)
+  })
+
+  describe("with members in different units", () => {
+    it("has no total and says the units are mixed", () => {
+      const [group] = withTotals(
+        [
+          {
+            id: "node",
+            timeframe: {},
+            children: [dimensionLeaf("pct", 50), dimensionLeaf("rate", 1000)],
+          },
+        ],
+        mixedUnitsChart()
+      )
+
+      expect(group.timeframe.avg).toBeNull()
+      expect(group.mixedUnits).toBe(true)
+    })
+
+    it("has no total when a nested member differs in unit", () => {
+      const [node] = withTotals(
+        [
+          {
+            id: "node",
+            timeframe: {},
+            children: [
+              { id: "i1", timeframe: {}, children: [dimensionLeaf("rate", 1)] },
+              { id: "i2", timeframe: {}, children: [dimensionLeaf("pct", 1)] },
+            ],
+          },
+        ],
+        mixedUnitsChart()
+      )
+
+      expect(node.children[0].mixedUnits).toBeFalsy()
+      expect(node.children[0].timeframe.avg).toBe(1)
+      expect(node.mixedUnits).toBe(true)
+      expect(node.timeframe.avg).toBeNull()
+    })
+
+    it("still sums members that share a unit and names a dimension that carries it", () => {
+      const [group] = withTotals(
+        [
+          {
+            id: "node",
+            timeframe: {},
+            children: [dimensionLeaf("rate", 1000), dimensionLeaf("rate2", 24)],
+          },
+        ],
+        mixedUnitsChart()
+      )
+
+      expect(group.timeframe.avg).toBe(1024)
+      expect(group.mixedUnits).toBeFalsy()
+      expect(group.unitDimensionId).toBe("rate")
+    })
   })
 })

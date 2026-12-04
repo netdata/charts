@@ -14,7 +14,7 @@ export const pickerProps = { variant: "segmented", appearance: "raised", compact
 export const Findings = styled(Box).attrs({ background: "borderSecondary" })`
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(${getSizeBy(24)}, 1fr));
-  gap: 1px;
+  gap: ${getSizeBy(0.125)};
 `
 
 export const Figure = styled(H3).attrs({ margin: [0], color: "text" })`

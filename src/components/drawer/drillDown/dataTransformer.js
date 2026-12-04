@@ -9,13 +9,18 @@ const sanitizeValue = value => {
 
 const absValue = value => (value === null ? null : Math.abs(value))
 
-const toAbsStats = ({ min, max, avg, sum }) => {
+const toAbsStats = ({ min, max, avg, sum, count }) => {
   if (min === null || max === null)
     return { min: absValue(min), max: absValue(max), avg: absValue(avg), sum: absValue(sum) }
   if (min >= 0) return { min, max, avg, sum }
   if (max <= 0)
     return { min: Math.abs(max), max: Math.abs(min), avg: absValue(avg), sum: absValue(sum) }
-  return { min: null, max: Math.max(-min, max), avg: null, sum: null, crossesZero: true }
+  const absMax = Math.max(-min, max)
+  if (count <= 2) {
+    const absMin = Math.min(-min, max)
+    return { min: absMin, max: absMax, avg: (absMin + absMax) / 2, sum: absMin + absMax }
+  }
+  return { min: null, max: absMax, avg: null, sum: null, crossesZero: true }
 }
 
 const toTimeframe = (stats, abs) => {

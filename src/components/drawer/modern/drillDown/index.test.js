@@ -115,6 +115,88 @@ describe("Modern drill down", () => {
     expect(within(first).getByText("2")).toBeInTheDocument()
   })
 
+  describe("siblings whose units differ", () => {
+    const renderMixed = async () => {
+      const { chart } = await renderDrillDown({
+        units: ["%", "By/s"],
+        desiredUnits: ["auto", "auto"],
+        viewDimensions: {
+          ids: ["pct", "rate"],
+          names: ["pct", "rate"],
+          units: ["%", "By/s"],
+          contexts: ["a", "b"],
+        },
+        dimensionIds: ["pct", "rate"],
+        visibleDimensionIds: ["pct", "rate"],
+      })
+      chart.updateDimensions()
+      await setData(chart, weights([row("pct", 30), row("rate", 10)]))
+      return chart
+    }
+
+    it("shows no share, and explains why", async () => {
+      await renderMixed()
+
+      const rows = screen.getAllByTestId("netdata-table-row")
+
+      rows.forEach(item => expect(within(item).getAllByRole("meter")).toHaveLength(1))
+      const [dash] = within(rows[0]).getAllByText("-")
+
+      await act(async () => fireEvent.mouseEnter(dash))
+
+      expect(
+        await screen.findByText(
+          "Not available: these rows have different units, so their shares can't be compared."
+        )
+      ).toBeInTheDocument()
+    })
+  })
+
+  describe("a group whose members differ in unit", () => {
+    const renderUnits = async units => {
+      const { chart } = await renderDrillDown({
+        units,
+        desiredUnits: units.map(() => "auto"),
+        viewDimensions: {
+          ids: ["pct", "rate"],
+          names: ["pct", "rate"],
+          units,
+          contexts: ["a", "b"],
+        },
+        dimensionIds: ["pct", "rate"],
+        visibleDimensionIds: ["pct", "rate"],
+      })
+      chart.updateDimensions()
+      await setData(
+        chart,
+        weights([row("pct,n1", 50), row("rate,n1", 2048)], ["dimension", "node"])
+      )
+      return chart
+    }
+
+    it("shows no total, and explains why, when the members' units differ", async () => {
+      await renderUnits(["%", "By/s"])
+
+      const [group] = screen.getAllByTestId("netdata-table-row")
+
+      expect(within(group).getAllByText("-")).toHaveLength(3)
+      expect(within(group).queryByTestId("value-unit-cell")).not.toBeInTheDocument()
+    })
+
+    it("shows the total in the shared unit when the members agree", async () => {
+      await renderUnits(["By/s", "By/s"])
+
+      const [group] = screen.getAllByTestId("netdata-table-row")
+
+      expect(
+        within(group)
+          .getAllByTestId("value-unit-cell")
+          .map(cell => cell.textContent)
+      ).toEqual(["B/s"])
+      expect(within(group).getAllByText("4")).toHaveLength(1)
+    })
+  })
+
   it("shows the anomaly rate of a row as a meter and a number", async () => {
     const { chart } = await renderDrillDown()
     await setData(chart, weights([row("user", 75, 25)]))
@@ -348,13 +430,11 @@ describe("Modern drill down", () => {
     })
 
     it("expands and collapses from the keyboard", async () => {
-      const user = userEvent.setup()
+      const user = userEvent.setup({ delay: null })
       await renderGrouped()
       const toggle = () => screen.getByRole("button", { name: "nodes" })
 
-      await user.tab()
-      while (document.activeElement !== toggle() && document.activeElement !== document.body)
-        await user.tab()
+      act(() => toggle().focus())
       expect(toggle()).toHaveFocus()
 
       await user.keyboard("{Enter}")

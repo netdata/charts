@@ -8,20 +8,14 @@ import {
   getSparklineBatchAttributes,
   getSparklineBatchDimensions,
   getSparklineDataFetcher,
-  useSparklineRange,
+  useSparklineInputs,
 } from "./sparklineData"
 import { convertLatest } from "../valueFormat"
 
 const valueWidth = 144
 
 const Sparkline = memo(({ dimension, dimensions }) => {
-  const range = useSparklineRange()
-  const after = useAttributeValue("after")
-  const before = useAttributeValue("before")
-  const points = useAttributeValue("points")
-  const renderedAt = useAttributeValue("renderedAt")
-  const liveAnchor = useAttributeValue("liveAnchor")
-  const aggregationMethod = useAttributeValue("correlate.aggregation", "average")
+  const inputs = useSparklineInputs()
   const theme = useAttributeValue("theme")
   const chart = useChart()
   const getData = useMemo(() => getSparklineDataFetcher(chart), [chart])
@@ -30,26 +24,8 @@ const Sparkline = memo(({ dimension, dimensions }) => {
     [dimension, dimensions]
   )
   const attrs = useMemo(
-    () =>
-      getSparklineBatchAttributes(chart, batchDimensions, {
-        after: range.after ?? after,
-        before: range.before ?? before,
-        points,
-        renderedAt,
-        liveAnchor,
-        aggregationMethod,
-      }),
-    [
-      after,
-      aggregationMethod,
-      batchDimensions,
-      before,
-      chart,
-      liveAnchor,
-      points,
-      range,
-      renderedAt,
-    ]
+    () => getSparklineBatchAttributes(chart, batchDimensions, inputs),
+    [batchDimensions, chart, inputs]
   )
   const [series, setSeries] = useState(null)
 

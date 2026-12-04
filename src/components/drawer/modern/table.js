@@ -9,17 +9,25 @@ const DrawerTable = styled(ModernTable).attrs({ ...modernTableProps, bordered: f
   }
 `
 
-export const makeCsvBulkActions = (chart, { suffix, prepare } = {}) => {
+export const getCsvName = (chart, suffix) => {
   const name =
     chart.getAttribute("name") || chart.getAttribute("contextScope").join("-").replace(".", "_")
-  const download = downloadCsvAction(suffix ? `${name}-${suffix}` : name)
+
+  return suffix ? `${name}-${suffix}` : name
+}
+
+export const makeCsvBulkActions = (
+  chart,
+  { suffix, prepare, downloadCsv = downloadCsvAction } = {}
+) => {
+  const download = downloadCsv(getCsvName(chart, suffix))
 
   return {
     download: {
       handleAction: prepare
         ? async (...args) => {
             await prepare(...args)
-            download(...args)
+            return download(...args)
           }
         : download,
       tooltipText: "Download as CSV",

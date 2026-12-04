@@ -318,6 +318,49 @@ describe("Modern drawer", () => {
     expect(screen.getByTestId("drawer-overview-contributors")).toHaveTextContent("user33.33%")
   })
 
+  it("lists no top contributors when they differ in unit, and says why", async () => {
+    const { chart } = makeTestChart({
+      attributes: { designFlavour: "modern", locale: "en-US", chartLibrary: "uplot" },
+    })
+    chart.doneFetch(
+      makePayload({
+        context: "mixed",
+        title: "Mixed",
+        unit: "percentage",
+        dimensions: [
+          { id: "pct", values: makeWave({ center: 50, amplitude: 10 }) },
+          { id: "rate", unit: "By/s", values: makeWave({ center: 50, amplitude: 10 }) },
+        ],
+      })
+    )
+    await waitFor(() => expect(chart.getPayload().all.length).toBeGreaterThan(0))
+    renderWithChart(<Drawer />, { chart })
+    await screen.findByRole("tab", { name: "Overview" })
+    const row = (name, share) => ({
+      id: name,
+      nm: name,
+      v: [
+        [share, share, share, share, 1],
+        [share, share, share, share, 1, 0],
+      ],
+    })
+    await act(() =>
+      chart.updateAttribute("drilldown.data", {
+        request: { aggregations: { metrics: [{ group_by: ["dimension"] }] } },
+        v_schema: { items: [{ name: "weight" }, { name: "timeframe" }] },
+        result: [row("pct", 75), row("rate", 25)],
+      })
+    )
+
+    const contributors = screen.getByTestId("drawer-overview-contributors")
+
+    expect(contributors).toHaveTextContent(
+      "These items have different units, so their shares can't be compared."
+    )
+    expect(contributors).not.toHaveTextContent("75%")
+    expect(screen.getByTestId("drawer-overview")).not.toHaveTextContent("of the total across")
+  })
+
   it("dates the analysed window when it spans days", async () => {
     const { chart } = makeTestChart({
       attributes: { designFlavour: "modern", locale: "en-US", chartLibrary: "uplot" },

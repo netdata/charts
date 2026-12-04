@@ -94,10 +94,10 @@ export const labelColumn = (chart, fallbackExpandKey) => ({
   renderString: row => chart.getDimensionName(row.original),
   cell: props => <LabelCell {...props} fallbackExpandKey={fallbackExpandKey} />,
   sortingFn: (rowA, rowB) => {
-    const aId = rowA.original
-    const bId = rowB.original
+    const aName = chart.getDimensionName(rowA.original)
+    const bName = chart.getDimensionName(rowB.original)
 
-    return aId.localeCompare(bId, undefined, {
+    return aName.localeCompare(bName, undefined, {
       sensitivity: "accent",
       ignorePunctuation: true,
     })

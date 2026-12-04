@@ -197,6 +197,27 @@ describe("Modern correlate", () => {
     expect(screen.getByRole("button", { name: "Expand all" })).toBeInTheDocument()
   })
 
+  it("expands and collapses a single context from the keyboard", async () => {
+    const user = userEvent.setup()
+    const { chart } = await renderCorrelate()
+    await setData(chart, [row("app.switches", 0.001, 146, 100)])
+    const toggle = () => screen.getByRole("button", { name: "app.switches" })
+
+    expect(toggle().tagName).toBe("BUTTON")
+    expect(toggle()).toHaveAttribute("aria-expanded", "false")
+
+    await user.tab()
+    while (document.activeElement !== toggle() && document.activeElement !== document.body)
+      await user.tab()
+    expect(toggle()).toHaveFocus()
+
+    await user.keyboard("{Enter}")
+    await waitFor(() => expect(toggle()).toHaveAttribute("aria-expanded", "true"))
+
+    await user.keyboard(" ")
+    await waitFor(() => expect(toggle()).toHaveAttribute("aria-expanded", "false"))
+  })
+
   it("says so when nothing correlates", async () => {
     const { chart } = await renderCorrelate()
     await setData(chart, [row("app.switches", 0.5, 146, 100)])

@@ -1,10 +1,11 @@
-import { screen, waitFor, within } from "@testing-library/react"
+import { act, screen, waitFor, within } from "@testing-library/react"
 import "@testing-library/jest-dom"
 import { DarkTheme } from "@netdata/netdata-ui"
 import { makeTestChart, renderWithChart } from "@jest/testUtilities"
 import systemLoadLine from "../../../../fixtures/systemLoadLine"
 import { makePayload, makeWave } from "../../../../fixtures/makeWavePayload"
 import Dimensions from "./index"
+import { labelColumn } from "./columns"
 
 describe("Dimensions", () => {
   it("renders dimensions table with window period by default", () => {
@@ -73,8 +74,34 @@ describe("Dimensions", () => {
       })
       chart.updateAttribute("nodes", { "nd-1": { mg: "load5", nd: "nd-1", nm: "web-host" } })
       chart.updateAttribute("nodesById", nodesById)
-      return renderWithChart(<Dimensions />, { chart })
+      return { chart, ...renderWithChart(<Dimensions />, { chart }) }
     }
+
+    it("finds a dimension once its name changes while the ids stay", async () => {
+      const { chart, user } = await setupAliased({ "nd-1": { labels: {} } })
+
+      await user.type(screen.getByPlaceholderText("Search"), "renamed")
+      await waitFor(() => expect(screen.queryAllByTestId("netdata-table-row")).toHaveLength(0))
+
+      const viewDimensions = chart.getAttribute("viewDimensions")
+      act(() =>
+        chart.updateAttribute("viewDimensions", {
+          ...viewDimensions,
+          names: viewDimensions.names.map((name, index) =>
+            viewDimensions.ids[index] === "load5" ? "renamed" : name
+          ),
+        })
+      )
+
+      await waitFor(() => expect(screen.queryAllByTestId("netdata-table-row")).toHaveLength(1))
+    })
+
+    it("sorts the name column by the displayed name", async () => {
+      const { chart } = await setupAliased({ "nd-1": { name: "Billing", labels: {} } })
+      const { sortingFn } = labelColumn(chart)
+
+      expect(sortingFn({ original: "load5" }, { original: "load1" })).toBeLessThan(0)
+    })
 
     it.each(["billing", "web-host"])("finds the aliased dimension by %s", async query => {
       const { user } = await setupAliased({ "nd-1": { name: "Billing", labels: {} } })

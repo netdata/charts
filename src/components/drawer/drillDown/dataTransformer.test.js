@@ -233,7 +233,7 @@ describe("dataTransformer", () => {
         expect(swing.timeframe.crossesZero).toBe(true)
       })
 
-      it("cannot derive the absolute min, average and sum of samples like -8 and 6", () => {
+      it("derives the absolute statistics of two samples like -8 and 6", () => {
         const { chart: absChart } = makeTestChart({ attributes: { abs: true } })
         const mixed = {
           id: "mixed",
@@ -245,12 +245,28 @@ describe("dataTransformer", () => {
         }
         const [item] = transformWeightsData({ result: [mixed] }, ["dimension"], absChart)
 
+        expect(item.timeframe).toMatchObject({ min: 6, avg: 7, max: 8, sum: 14, count: 2 })
+        expect(item.timeframe.crossesZero).toBeUndefined()
+      })
+
+      it("cannot derive the absolute min, average and sum of three or more mixed samples", () => {
+        const { chart: absChart } = makeTestChart({ attributes: { abs: true } })
+        const mixed = {
+          id: "mixed",
+          nm: "mixed",
+          v: [
+            [7, 7, 7, 7, 1],
+            [-8, -1, 6, -3, 3, 0],
+          ],
+        }
+        const [item] = transformWeightsData({ result: [mixed] }, ["dimension"], absChart)
+
         expect(item.timeframe).toMatchObject({
           min: null,
           avg: null,
           max: 8,
           sum: null,
-          count: 2,
+          count: 3,
           crossesZero: true,
         })
       })

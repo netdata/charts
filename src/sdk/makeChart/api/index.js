@@ -34,5 +34,7 @@ export const fetchChartWeights = (chart, options) => {
     }),
   }
 
+  if (chart.getWeights) return chart.getWeights(chart, options)
+
   return agent ? fetchAgentWeights(chart, options) : fetchCloudWeights(chart, options)
 }

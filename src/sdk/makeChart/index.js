@@ -25,6 +25,7 @@ export default ({
   sdk,
   parent,
   getChart = fetchChartData,
+  getWeights,
   attributes = {},
   makeTrack = defaultMakeTrack,
 } = {}) => {
@@ -37,6 +38,7 @@ export default ({
   })
 
   node.getChart = getChart
+  node.getWeights = getWeights
 
   let fetchTimeoutId = null
 

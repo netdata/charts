@@ -2,7 +2,7 @@ import {
   getSparklineBatchAttributes,
   getSparklineBatchDimensions,
   getSparklineDataFetcher,
-  getSparklineRange,
+  getSparklineInputs,
 } from "../../correlate/sparklineData"
 import { formatLatest } from "../../valueFormat"
 
@@ -12,7 +12,7 @@ const loadRow = async (chart, fetchSeries, row, latest) => {
   const attrs = getSparklineBatchAttributes(
     chart,
     getSparklineBatchDimensions(item, siblings),
-    getSparklineRange(chart)
+    getSparklineInputs(chart)
   )
 
   try {

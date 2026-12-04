@@ -11,6 +11,7 @@ import {
   getRangeAround,
   getTopContributors,
   getTopRelated,
+  contributorsMixUnits,
 } from "./summary"
 
 const [loadPayload] = systemLoadLine
@@ -234,6 +235,48 @@ describe("Expanded view summary", () => {
       },
     ])
     expect(getTopContributors([])).toEqual([])
+  })
+
+  describe("contributors whose units differ", () => {
+    const chart = () => {
+      const units = ["%", "By/s", "By/s"]
+      const ids = ["pct", "rate", "rate2"]
+      const { chart } = makeTestChart({
+        attributes: {
+          units,
+          desiredUnits: units.map(() => "auto"),
+          viewDimensions: { ids, names: ids, units, contexts: ids },
+          dimensionIds: ids,
+        },
+      })
+      chart.updateDimensions()
+      return chart
+    }
+    const leaf = (id, contribution) => ({
+      id,
+      label: id,
+      contribution,
+      groupedBy: { dimension: id },
+    })
+
+    it("lists none, and says so, when the candidates mix units", () => {
+      const tree = [leaf("pct", 30), leaf("rate", 10)]
+
+      expect(getTopContributors(tree, 3, ["dimension"], chart())).toEqual([])
+      expect(contributorsMixUnits(tree, chart())).toBe(true)
+    })
+
+    it("lists candidates that share a unit", () => {
+      const tree = [leaf("rate", 30), leaf("rate2", 10)]
+
+      expect(
+        getTopContributors(tree, 3, ["dimension"], chart()).map(({ id, share }) => [id, share])
+      ).toEqual([
+        ["rate", 75],
+        ["rate2", 25],
+      ])
+      expect(contributorsMixUnits(tree, chart())).toBe(false)
+    })
   })
 
   it("names the level of a row from the grouping order, not from its keys", () => {

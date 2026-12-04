@@ -1,7 +1,7 @@
-import { screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import "@testing-library/jest-dom"
 import { Box } from "@netdata/netdata-ui"
-import { renderWithChart } from "@jest/testUtilities"
+import { makeTestChart, renderWithChart } from "@jest/testUtilities"
 import DrillDown from "./index"
 
 const makeWeightsResponse = (instanceCount = 2000) => ({
@@ -58,6 +58,102 @@ const makeSearchWeightsResponse = () => ({
 })
 
 describe("DrillDown", () => {
+  describe("rows whose units differ", () => {
+    const leaf = (groupBy, dimension, volume) => ({
+      id: groupBy.map(field => (field === "node" ? "n1" : dimension)).join(","),
+      nm: groupBy.map(field => (field === "node" ? "Node 1" : dimension)).join(","),
+      v: [
+        [volume, volume, volume, volume, 1],
+        [1, 2, 3, 4, 100, 0],
+      ],
+    })
+
+    const renderMixed = (units, groupBy = ["dimension", "node"]) => {
+      const { chart } = makeTestChart({
+        attributes: {
+          locale: "en-US",
+          units,
+          desiredUnits: units.map(() => "auto"),
+          viewDimensions: {
+            ids: ["pct", "rate"],
+            names: ["pct", "rate"],
+            units,
+            contexts: ["a", "b"],
+          },
+          dimensionIds: ["pct", "rate"],
+          drawer: { action: "compare", tab: "window" },
+          drilldown: {
+            groupBy: [...groupBy].reverse(),
+            groupByLabel: [],
+            data: {
+              request: { aggregations: { metrics: [{ group_by: groupBy }] } },
+              v_schema: { items: [{ name: "weight" }, { name: "timeframe" }] },
+              result: [leaf(groupBy, "pct", 75), leaf(groupBy, "rate", 25)],
+            },
+            loading: false,
+            error: null,
+            sortBy: [],
+            expanded: {},
+            search: "",
+            groupBySortBy: [],
+            groupByExpanded: {},
+          },
+        },
+      })
+      chart.updateDimensions()
+
+      return renderWithChart(
+        <Box height={300}>
+          <DrillDown />
+        </Box>,
+        {
+          chart,
+        }
+      )
+    }
+
+    const cellText = (row, column) =>
+      within(row).getByTestId(`netdata-table-cell-${column}`).textContent
+
+    it("blanks a mixed group's volume and statistics, and explains why", async () => {
+      renderMixed(["%", "By/s"])
+      const [group] = await screen.findAllByTestId("netdata-table-row")
+
+      ;["contribution", "min", "avg", "max"].forEach(column =>
+        expect(cellText(group, column)).toBe("-")
+      )
+
+      await act(async () =>
+        fireEvent.mouseEnter(
+          within(within(group).getByTestId("netdata-table-cell-contribution")).getByText("-")
+        )
+      )
+
+      expect(
+        await screen.findByText(
+          "Not available for a group: its members have different units, so their values can't be combined."
+        )
+      ).toBeInTheDocument()
+    })
+
+    it("keeps each row's own volume when the rows' units differ", async () => {
+      renderMixed(["%", "By/s"], ["dimension"])
+      const [row] = await screen.findAllByTestId("netdata-table-row")
+
+      expect(cellText(row, "label")).toBe("pct")
+      expect(cellText(row, "contribution")).toContain("75")
+    })
+
+    it("keeps them when every row shares a unit", async () => {
+      renderMixed(["By/s", "By/s"])
+      const [group] = await screen.findAllByTestId("netdata-table-row")
+
+      ;["contribution", "min", "avg", "max"].forEach(column =>
+        expect(cellText(group, column)).not.toBe("-")
+      )
+    })
+  })
+
   it("keeps a 6,000-row expanded hierarchy inside a virtualized table viewport", async () => {
     const { chart, user } = renderWithChart(
       <Box height={100}>

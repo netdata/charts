@@ -315,11 +315,22 @@ describe("Compare", () => {
       expect(screen.getAllByText("Volume").length).toBeGreaterThan(0)
     })
 
+    it("explains why there are no totals", () => {
+      renderMixed(["pct", "rate"])
+
+      expect(
+        screen.getByText("Select dimensions with the same unit to compare.")
+      ).toBeInTheDocument()
+    })
+
     it("shows no unit and no volume when the compared dimensions differ in unit", () => {
       renderMixed(["pct", "rate"])
 
       expect(screen.queryAllByTestId("comparison-stat-unit")).toHaveLength(0)
       expect(screen.queryByText("Volume")).not.toBeInTheDocument()
+      const cells = screen.getAllByTestId("comparison-stat-value")
+      expect(cells.length).toBeGreaterThanOrEqual(3)
+      cells.forEach(cell => expect(cell.textContent).toBe(""))
     })
   })
 })

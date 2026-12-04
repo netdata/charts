@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { Box, Flex, Icon, TextMicro, TextSmall } from "@netdata/netdata-ui"
+import { Box, Button, Flex, Icon, TextMicro, TextSmall } from "@netdata/netdata-ui"
 import { useAttributeValue, useChart } from "@/components/provider"
 import { DeltaPill } from "@/components/modern/table/columns"
 import { SmallNumeral } from "@/components/modern/numerals"
@@ -9,7 +9,7 @@ import {
   getSparklineBatchAttributes,
   getSparklineBatchDimensions,
   getSparklineDataFetcher,
-  useSparklineRange,
+  useSparklineInputs,
 } from "../../correlate/sparklineData"
 import { Explain } from "../explain"
 import { formatChange, notAvailable, plural } from "../../format"
@@ -112,15 +112,35 @@ const Distribution = ({ children }) => {
   )
 }
 
-export const ContextName = ({ row, item, summary }) => (
-  <Flex alignItems="center" gap={1} width="100%">
-    {row.getCanExpand() && (
+const ExpandButton = ({ row, label }) => {
+  const toggle = event => {
+    event.preventDefault()
+    event.stopPropagation()
+    row.getToggleExpandedHandler()(event)
+  }
+
+  return (
+    <Button
+      flavour="borderless"
+      neutral
+      compact
+      type="button"
+      aria-label={label}
+      aria-expanded={row.getIsExpanded()}
+      onClick={toggle}
+    >
       <Icon
         name={row.getIsExpanded() ? "chevron_down" : "chevron_right"}
         color="textDescription"
         size="small"
       />
-    )}
+    </Button>
+  )
+}
+
+export const ContextName = ({ row, item, summary }) => (
+  <Flex alignItems="center" gap={1} width="100%">
+    {row.getCanExpand() && <ExpandButton row={row} label={item.contextName} />}
     <Flex column gap={1} width={{ min: "0px" }}>
       <TextSmall strong whiteSpace="normal" wordBreak="break-word">
         {item.contextName}
@@ -146,39 +166,19 @@ export const ContextChange = ({ summary }) => (
 
 const useLeaderSeries = (leaders, siblings) => {
   const chart = useChart()
-  const range = useSparklineRange()
-  const after = useAttributeValue("after")
-  const before = useAttributeValue("before")
-  const points = useAttributeValue("points")
-  const renderedAt = useAttributeValue("renderedAt")
-  const liveAnchor = useAttributeValue("liveAnchor")
-  const aggregationMethod = useAttributeValue("correlate.aggregation", "average")
+  const inputs = useSparklineInputs()
   const getData = useMemo(() => getSparklineDataFetcher(chart), [chart])
   const requests = useMemo(
     () =>
       leaders.map(leader => ({
         leader,
-        attrs: getSparklineBatchAttributes(chart, getSparklineBatchDimensions(leader, siblings), {
-          after: range.after ?? after,
-          before: range.before ?? before,
-          points,
-          renderedAt,
-          liveAnchor,
-          aggregationMethod,
-        }),
+        attrs: getSparklineBatchAttributes(
+          chart,
+          getSparklineBatchDimensions(leader, siblings),
+          inputs
+        ),
       })),
-    [
-      after,
-      aggregationMethod,
-      before,
-      chart,
-      leaders,
-      liveAnchor,
-      points,
-      range,
-      renderedAt,
-      siblings,
-    ]
+    [chart, inputs, leaders, siblings]
   )
   const [loaded, setLoaded] = useState({ requests: null, series: {} })
 
