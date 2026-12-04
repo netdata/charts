@@ -223,6 +223,7 @@ export default {
   },
 
   correlate: {
+    requested: false,
     data: null,
     loading: false,
     error: null,
@@ -232,6 +233,7 @@ export default {
     threshold: 0.01,
     expanded: {},
     search: "",
+    view: "context",
   },
 
   pristine: {},
@@ -350,10 +352,12 @@ export default {
   instanceLabelsLoading: false,
 
   drawer: {
-    action: "compare",
+    action: "overview",
     tab: "window",
     showAdvancedStats: false,
     valuesSearch: "",
+    valuePoint: "latest",
+    valuesSortBy: [],
   },
 
   renderedAt: null,

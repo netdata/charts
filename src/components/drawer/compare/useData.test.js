@@ -1,7 +1,20 @@
 import { act, renderHook, waitFor } from "@testing-library/react"
 import useData from "./useData"
 import { makeTestChart } from "@jest/testUtilities"
+import makeDefaultSDK from "@/makeDefaultSDK"
 import ChartProvider from "@/components/provider"
+import { makePayload, makeWave } from "../../../../fixtures/makeWavePayload"
+import {
+  getCompareRequestKey,
+  getMainPeriodPayload,
+  normalizeComparisonPayload,
+} from "./dataFetcher"
+
+const makeCompareChart = options => {
+  const result = makeTestChart(options)
+  result.chart.updateAttribute("compareKey", getCompareRequestKey(result.chart))
+  return result
+}
 
 const periods = [
   {
@@ -44,7 +57,7 @@ describe("useData", () => {
   let wrapper
 
   beforeEach(() => {
-    chart = makeTestChart({
+    chart = makeCompareChart({
       attributes: {
         after: 1000,
         before: 2000,
@@ -181,5 +194,201 @@ describe("useData", () => {
     act(() => chart.updateAttribute("drawer.tab", "selectedArea"))
 
     expect(result.current.periods[0].stats).toBeNull()
+  })
+
+  it("totals only the dimensions visible in the legend", async () => {
+    const twoDimensions = data => ({
+      data,
+      labels: ["time", "user", "system"],
+      dimensionIds: ["user", "system"],
+    })
+    const { chart } = makeCompareChart({
+      attributes: {
+        drawer: { action: "values" },
+        comparePeriods: [
+          { ...periods[0], payload: twoDimensions([[1, 50, 30]]) },
+          { ...periods[1], payload: twoDimensions([[1, 40, 10]]) },
+        ],
+      },
+    })
+    chart.doneFetch(
+      makePayload({
+        context: "system.cpu",
+        title: "CPU",
+        unit: "percentage",
+        dimensions: [
+          { id: "user", values: makeWave({ center: 50, amplitude: 10 }) },
+          { id: "system", values: makeWave({ center: 30, amplitude: 10 }) },
+        ],
+      })
+    )
+    await waitFor(() => expect(chart.getVisibleDimensionIds()).toHaveLength(2))
+    const wrapper = ({ children }) => <ChartProvider chart={chart}>{children}</ChartProvider>
+
+    const { result } = renderHook(() => useData(), { wrapper })
+    expect(result.current.periods.map(({ stats }) => stats.avg)).toEqual([80, 50])
+
+    act(() => chart.updateAttribute("selectedLegendDimensions", ["user"]))
+
+    expect(result.current.periods.map(({ stats }) => stats.avg)).toEqual([50, 40])
+    expect(result.current.periods[1].changes.avg).toMatchObject({ direction: "down", value: 20 })
+  })
+
+  it("recalculates totals when only the heatmap bucket unit changes the visible dimensions", () => {
+    const ids = ["duration_1024", "duration_4194304"]
+    const bucketPayload = data => ({ data, labels: ["time", ...ids], dimensionIds: ids })
+    const { chart } = makeCompareChart({
+      attributes: {
+        chartType: "heatmap",
+        context: "prometheus.test.histogram",
+        dimensionsSort: "default",
+        groupBy: ["dimension"],
+        drawer: { action: "values" },
+        selectedLegendDimensions: ["1.02 µs"],
+        viewDimensions: {
+          ids,
+          names: ids,
+          priorities: [0, 1],
+          units: ["", ""],
+          contexts: ["", ""],
+          grouped: ["dimension"],
+        },
+        comparePeriods: [
+          { ...periods[0], payload: bucketPayload([[1, 50, 30]]) },
+          { ...periods[1], payload: bucketPayload([[1, 40, 10]]) },
+        ],
+      },
+    })
+    chart.updateDimensions()
+    const wrapper = ({ children }) => <ChartProvider chart={chart}>{children}</ChartProvider>
+
+    const { result } = renderHook(() => useData(), { wrapper })
+    expect(chart.getVisibleDimensionIds()).toEqual([])
+    expect(result.current.periods.map(({ stats }) => stats)).toEqual([null, null])
+
+    act(() => chart.updateAttribute("heatmapBucketUnit", "ns"))
+
+    expect(chart.getVisibleDimensionIds()).toEqual(["duration_1024"])
+    expect(result.current.periods.map(({ stats }) => stats.avg)).toEqual([50, 40])
+  })
+
+  describe("with a series whose id differs from its name", () => {
+    const uplinkPayload = () =>
+      makePayload({
+        context: "net.net",
+        title: "Traffic",
+        unit: "kilobits/s",
+        dimensions: [
+          { id: "eth0", name: "Uplink", values: makeWave({ center: 5, amplitude: 0, ripple: 0 }) },
+        ],
+      })
+
+    const renderUplink = async () => {
+      const { chart } = makeCompareChart({ attributes: { drawer: { action: "values" } } })
+      chart.doneFetch(uplinkPayload())
+      await waitFor(() => expect(chart.getVisibleDimensionIds()).toEqual(["eth0"]))
+      chart.updateAttribute("comparePeriods", [
+        { ...periods[0], payload: getMainPeriodPayload(chart) },
+        { ...periods[1], payload: normalizeComparisonPayload(uplinkPayload()) },
+      ])
+      const wrapper = ({ children }) => <ChartProvider chart={chart}>{children}</ChartProvider>
+      return { chart, ...renderHook(() => useData(), { wrapper }) }
+    }
+
+    it("averages the visible series by id", async () => {
+      const { result } = await renderUplink()
+
+      expect(result.current.periods.map(({ stats }) => stats?.avg)).toEqual([5, 5])
+    })
+
+    it("includes nothing when the visible selection is empty", async () => {
+      const { chart, result } = await renderUplink()
+
+      act(() => chart.updateAttribute("selectedLegendDimensions", ["missing"]))
+
+      expect(chart.getVisibleDimensionIds()).toEqual([])
+      expect(result.current.periods.map(({ stats }) => stats)).toEqual([null, null])
+    })
+  })
+
+  it("returns the interval each period's statistics cover", () => {
+    chart.updateAttribute("overlays", { highlight: { range: [1200, 1300] } })
+
+    const { result } = renderHook(() => useData(), { wrapper })
+    expect(result.current.periods.map(({ interval }) => interval)).toEqual([
+      { after: 1000, before: 2000 },
+      { after: 1000 - 86400, before: 2000 - 86400 },
+    ])
+
+    act(() => chart.updateAttribute("drawer.tab", "selectedArea"))
+
+    expect(result.current.periods.map(({ interval }) => interval)).toEqual([
+      { after: 1200, before: 1300 },
+      { after: 1200 - 86400, before: 1300 - 86400 },
+    ])
+  })
+
+  describe("after a host switch", () => {
+    const hostA = "http://agent-a:19999"
+    const hostB = "http://agent-b:19999"
+    const hostPayload = center =>
+      makePayload({
+        context: "system.cpu",
+        title: "CPU",
+        unit: "percentage",
+        dimensions: [{ id: "user", values: makeWave({ center, amplitude: 0, ripple: 0 }) }],
+      })
+
+    const makeHostChart = () => {
+      const held = []
+      let holding = true
+      const getChart = requestChart => {
+        if (requestChart.getAttribute("host") === hostA) return Promise.resolve(hostPayload(10))
+        if (!holding) return Promise.resolve(hostPayload(20))
+        return new Promise(resolve => held.push(() => resolve(hostPayload(20))))
+      }
+      const release = () => {
+        holding = false
+        held.splice(0).forEach(resolve => resolve())
+      }
+      const sdk = makeDefaultSDK({ attributes: { locale: "en-US" } })
+      const chart = sdk.makeChart({
+        getChart,
+        attributes: {
+          agent: true,
+          host: hostA,
+          after: -900,
+          before: 0,
+          contextScope: ["system.cpu"],
+          drawer: { action: "compare" },
+        },
+      })
+      sdk.appendChild(chart)
+      return { chart, held, release }
+    }
+
+    const averages = result => result.current.periods.map(({ stats }) => stats?.avg)
+
+    it("shows loading instead of the previous host's values until the new host answers", async () => {
+      const { chart, held, release } = makeHostChart()
+      await act(() => loadChart(chart))
+      const wrapper = ({ children }) => <ChartProvider chart={chart}>{children}</ChartProvider>
+      const { result } = renderHook(() => useData(), { wrapper })
+      await waitFor(() => expect(averages(result)).toEqual([10, 10, 10]))
+
+      act(() => {
+        chart.updateAttribute("host", hostB)
+        chart.fetch()
+      })
+      await waitFor(() => expect(held).toHaveLength(1))
+
+      expect(result.current.periods).toEqual([])
+      expect(result.current.loading).toBe(true)
+
+      await act(async () => release())
+
+      await waitFor(() => expect(averages(result)).toEqual([20, 20, 20]))
+      expect(result.current.loading).toBe(false)
+    })
   })
 })

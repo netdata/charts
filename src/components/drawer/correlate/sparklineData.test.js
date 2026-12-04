@@ -1,8 +1,11 @@
 import makeDefaultSDK from "@/makeDefaultSDK"
+import { buildDataRequest } from "@/sdk/dataQuery/request"
+import { getChartDataRequestAttributes } from "@/sdk/makeChart/api"
 import {
   getSparklineBatchAttributes,
   getSparklineBatchDimensions,
   getSparklineDataFetcher,
+  getSparklineInputs,
   getSparklineRequestKey,
   normalizeSparklinePayload,
   sparklineRequestLimits,
@@ -126,7 +129,124 @@ describe("sparkline batch requests", () => {
   })
 })
 
+const sentRequest = (requestChart, attrs) =>
+  JSON.stringify(buildDataRequest(getChartDataRequestAttributes(requestChart, attrs)))
+
+const captureAttrs = owner =>
+  getSparklineBatchAttributes(owner, [makeDimension(1)], getSparklineInputs(owner))
+
+describe("sparkline request identity", () => {
+  it("refetches the same node, context and dimension under a new label scope", async () => {
+    const sent = []
+    const { owner } = makeOwner(async (requestChart, { attrs }) => {
+      sent.push(getChartDataRequestAttributes(requestChart, attrs).labelsScope)
+      return makePayload(attrs.selectedDimensions)
+    })
+    const getData = getSparklineDataFetcher(owner)
+
+    owner.updateAttribute("labelsScope", ["device:sda"])
+    await getData(captureAttrs(owner))
+    owner.updateAttribute("labelsScope", ["device:sdb"])
+    await getData(captureAttrs(owner))
+
+    expect(sent).toEqual([["device:sda"], ["device:sdb"]])
+  })
+
+  const variations = {
+    agent: false,
+    host: "other-host",
+    labelsScope: ["device:sdb"],
+    dimensionsScope: ["writes"],
+    tier: 2,
+    limit: 5,
+    timeout: 1000,
+    unaligned: true,
+    timeGroupOptions: "50",
+    time_group_options: "75",
+    nulls2zero: true,
+    urlOptions: ["raw"],
+    groupByLabelDisplay: { device: true },
+    chartLibrary: "table",
+    chartType: "heatmap",
+    postAggregationMethod: "max",
+    groupingMethod: "max",
+    groupingTime: 60,
+    points: 30,
+    after: 120,
+    before: 220,
+    "correlate.aggregation": "max",
+    "correlate.window": [130, 230],
+  }
+
+  Object.entries(variations).forEach(([name, value]) => {
+    it(`never serves a cached response sent with a different ${name}`, async () => {
+      const sent = []
+      const record = async (requestChart, { attrs }) => {
+        sent.push(sentRequest(requestChart, attrs))
+        return makePayload(attrs.selectedDimensions)
+      }
+      const { owner } = makeOwner(record)
+      const { owner: fresh } = makeOwner(record)
+      const getData = getSparklineDataFetcher(owner)
+
+      await getData(captureAttrs(owner))
+      owner.updateAttribute(name, value)
+      await getData(captureAttrs(owner))
+      const served = sent.at(-1)
+      fresh.updateAttribute(name, value)
+      await getSparklineDataFetcher(fresh)(captureAttrs(fresh))
+
+      expect(served).toBe(sent.at(-1))
+    })
+
+    it(`sends the captured ${name} even when the chart changes before the request runs`, async () => {
+      const sent = []
+      const { owner } = makeOwner(async (requestChart, { attrs }) => {
+        sent.push(sentRequest(requestChart, attrs))
+        return makePayload(attrs.selectedDimensions)
+      })
+      const { owner: before } = makeOwner(async (requestChart, { attrs }) => {
+        sent.push(sentRequest(requestChart, attrs))
+        return makePayload(attrs.selectedDimensions)
+      })
+      const attrs = captureAttrs(owner)
+      owner.updateAttribute(name, value)
+      await getSparklineDataFetcher(owner)(attrs)
+      await getSparklineDataFetcher(before)(captureAttrs(before))
+
+      expect(sent[0]).toBe(sent[1])
+    })
+  })
+})
+
 describe("normalizeSparklinePayload", () => {
+  it("indexes series by dimension id when the display names differ", () => {
+    const payload = makePayload(["Reads", "Writes"])
+    payload.view.dimensions.ids = ["reads", "writes"]
+
+    const result = normalizeSparklinePayload(payload)
+
+    expect([...result.keys()]).toEqual(["reads", "writes"])
+    expect(result.get("writes").latest).toBe(3)
+  })
+
+  it("keeps every series when display names repeat", () => {
+    const payload = makePayload(["sda", "sda"])
+    payload.view.dimensions.ids = ["sda-reads", "sda-writes"]
+
+    const result = normalizeSparklinePayload(payload)
+
+    expect(result.get("sda-reads").latest).toBe(2)
+    expect(result.get("sda-writes").latest).toBe(3)
+  })
+
+  it("rejects ids that do not line up with the result columns", () => {
+    const payload = makePayload(["reads", "writes"])
+    payload.view.dimensions.ids = ["reads"]
+
+    expect(() => normalizeSparklinePayload(payload)).toThrow("Invalid sparkline response")
+  })
+
   it("extracts compact series directly from JSON2 cells", () => {
     const payload = {
       view: { dimensions: { units: ["microseconds", "bytes"] } },

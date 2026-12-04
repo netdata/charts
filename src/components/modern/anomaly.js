@@ -1,3 +1,4 @@
+import { formatRegularNumber } from "@/helpers/formatNumber"
 import { getRowPointValue } from "@/sdk/makeChart/getPointValue"
 import { isVisibleDimension } from "@/chartLibraries/helpers/dimensionVisibility"
 
@@ -5,7 +6,11 @@ export const isAnomalous = rate => rate > 0
 
 export const anomalyBadgeHeight = 14
 
-export const formatAnomalyRate = rate => (rate < 1 ? rate.toFixed(1) : `${Math.round(rate)}`)
+export const formatAnomalyPercent = (chart, rate, digits) =>
+  formatRegularNumber(chart, rate || 0, digits)
+
+export const formatAnomalyRate = (chart, rate) =>
+  formatAnomalyPercent(chart, rate, rate < 1 ? 1 : 0)
 
 const toRgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
 
@@ -33,7 +38,10 @@ export const getRowAnomalyRate = (pointData, columns, point) => {
   return value
 }
 
-export const getAnomalySummary = chart => {
+export const isRowInRange = (row, range) =>
+  !range || (row[0] / 1000 >= range[0] && row[0] / 1000 <= range[1])
+
+export const getAnomalySummary = (chart, range) => {
   const { all, point } = chart.getPayload()
   if (!all?.length) return { peak: 0, periods: 0, peakRow: -1, anomalousRows: 0 }
 
@@ -45,7 +53,8 @@ export const getAnomalySummary = chart => {
   let inside = false
 
   for (let row = 0; row < all.length; row++) {
-    const rate = all[row] ? getRowAnomalyRate(all[row], columns, point) : 0
+    const rate =
+      all[row] && isRowInRange(all[row], range) ? getRowAnomalyRate(all[row], columns, point) : 0
     const anomalous = isAnomalous(rate)
     if (anomalous && !inside) periods++
     if (anomalous) anomalousRows++

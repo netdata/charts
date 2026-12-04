@@ -2,7 +2,7 @@ import styled from "styled-components"
 import { Flex, TextSmall, getColor } from "@netdata/netdata-ui"
 import chevronExpand from "@netdata/netdata-ui/dist/components/icon/assets/chevron_expand.svg"
 import Tooltip from "@/components/tooltip"
-import { useChart, useAttributeValue, useIsModern } from "@/components/provider"
+import { useChart, useAttributeValue, useDrawerAction, useIsModern } from "@/components/provider"
 import Icon from "@/components/icon"
 
 const Container = styled(Flex).attrs(props => ({
@@ -19,6 +19,7 @@ const Container = styled(Flex).attrs(props => ({
 `
 
 const actionDescriptions = {
+  overview: "See what changed, the peak, top contributors and related metrics",
   values: "View detailed statistics, dimension values, and time ranges",
   drillDown: "Explore related metrics and child contexts",
   compare: "Compare data across different time periods",
@@ -28,7 +29,7 @@ const actionDescriptions = {
 const Expander = () => {
   const chart = useChart()
   const expanded = useAttributeValue("expanded")
-  const drawerAction = useAttributeValue("drawer.action", "compare")
+  const drawerAction = useDrawerAction()
   const isModern = useIsModern()
 
   const expandTooltip = expanded

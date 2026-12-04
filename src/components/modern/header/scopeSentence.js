@@ -211,7 +211,10 @@ const headingOf = ({ dimensionValues, keyValues, keyGroupings }, subjectOf, tota
   const excludes = counts.some(count => count.includes(" of "))
   if (!dimensionValues.length && keys.length === 1 && !excludes) return `Per ${keys[0]}: `
 
-  const per = `per ${joinList(keys)} (${counts.join(" × ")}): `
+  const filtered = keys.flatMap((key, index) =>
+    counts[index].includes(" of ") ? [`${key}: ${counts[index]}`] : []
+  )
+  const per = `per ${joinList(keys)}${filtered.length ? ` (${filtered.join(", ")})` : ""}: `
   if (!dimensionValues.length) return uppercase(per)
 
   return `${uppercase(subjectOf(dimensionValues.map(({ name }) => name)))} ${per}`

@@ -1,9 +1,20 @@
 import { calculateAllStats } from "@/helpers/statistics"
 
-export const calculateStats = (payload, highlightRange = null) => {
+const getColumns = ({ data, dimensionIds: columnIds = [] }, dimensionIds) => {
+  if (!dimensionIds) return Array.from({ length: (data[0]?.length || 1) - 1 }, (_, i) => i + 1)
+
+  const ids = new Set(dimensionIds)
+  return columnIds.reduce((columns, id, index) => {
+    if (ids.has(id)) columns.push(index + 1)
+    return columns
+  }, [])
+}
+
+export const calculateStats = (payload, highlightRange = null, dimensionIds = null) => {
   if (!payload?.data?.length) return null
 
   const { data, viewUpdateEvery = 1 } = payload
+  const columns = getColumns(payload, dimensionIds)
 
   const filteredData = highlightRange
     ? data.filter(row => {
@@ -17,15 +28,17 @@ export const calculateStats = (payload, highlightRange = null) => {
   if (!filteredData.length) return null
 
   const values = filteredData.reduce((acc, row) => {
-    const dims = row.slice(1).filter(val => val !== null && !isNaN(val) && isFinite(val))
+    const dims = columns
+      .map(column => row[column])
+      .filter(val => val !== null && !isNaN(val) && isFinite(val))
     if (dims.length) acc.push(dims.reduce((a, b) => a + Math.abs(b), 0))
     return acc
   }, [])
 
   if (!values.length) return null
 
-  const dimensions = filteredData[0]?.length - 1 || 0
-  const stats = calculateAllStats(values, values.length, viewUpdateEvery)
+  const dimensions = columns.length
+  const stats = calculateAllStats(values, viewUpdateEvery)
 
   return {
     ...stats,
@@ -33,6 +46,8 @@ export const calculateStats = (payload, highlightRange = null) => {
     dimensions,
   }
 }
+
+export const blankStats = ({ points, dimensions }) => ({ points, dimensions })
 
 export const calculatePercentageChange = (current, base) => {
   if (current == null || base == null) return null

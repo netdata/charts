@@ -93,6 +93,35 @@ describe("API index", () => {
       )
     })
 
+    it("uses the chart's getWeights instead of fetch when set", async () => {
+      const payload = { result: [] }
+      const calls = []
+      const getWeights = (chart, options) => {
+        calls.push(options)
+        return Promise.resolve(payload)
+      }
+      const { chart } = makeTestChart({
+        getWeights,
+        attributes: { agent: true, host: "http://localhost:19999", bearer: "token" },
+      })
+      const attrs = { method: "ks2" }
+
+      await expect(fetchChartWeights(chart, { attrs })).resolves.toBe(payload)
+
+      expect(global.fetch).not.toHaveBeenCalled()
+      expect(calls).toHaveLength(1)
+      expect(calls[0].attrs).toBe(attrs)
+      expect(calls[0].headers.Authorization).toBe("Bearer token")
+    })
+
+    it("rejects when getWeights rejects", async () => {
+      const { chart } = makeTestChart({
+        getWeights: () => Promise.reject(new Error("boom")),
+      })
+
+      await expect(fetchChartWeights(chart)).rejects.toThrow("boom")
+    })
+
     it("uses cloud endpoint when agent is false", async () => {
       const { chart } = makeTestChart({
         attributes: {

@@ -1,5 +1,10 @@
 import { useMemo, useReducer } from "react"
-import { calculateMedian, calculatePercentile, calculateStdDev } from "@/helpers/statistics"
+import {
+  calculateMedian,
+  calculatePercentile,
+  calculateStdDev,
+  calculateVolume,
+} from "@/helpers/statistics"
 import { isIncremental } from "@/helpers/heatmap"
 import {
   useAttributeValue,
@@ -16,8 +21,7 @@ const responseStatKeys = new Set(["min", "avg", "max", "arp"])
 
 const isValidNumber = value => value !== null && !isNaN(value) && isFinite(value)
 
-const getVisibleDimensionId = (chart, id) =>
-  chart.isDimensionVisible(id) ? id : chart.getVisibleDimensionIds()[0]
+const getVisibleDimensionId = (chart, id) => (chart.isDimensionVisible(id) ? id : undefined)
 
 const getViewStatValue = (chart, id, key, { abs, period }) => {
   if (period !== "window" || isIncremental(chart)) return undefined
@@ -75,7 +79,7 @@ const getDirectRowDimensionValue = (
 }
 
 const getPeriodRows = (chart, payload, period) => {
-  const data = payload?.data || []
+  const data = payload?.all || payload?.data || []
   if (!data.length) return null
 
   if (period !== "highlight") return data
@@ -104,7 +108,7 @@ const calculateDimensionStats = (chart, id, rows, { abs, includeAdvancedStats, r
   let sum = 0
   let min = Infinity
   let max = -Infinity
-  let volume = 0
+  let anomalySum = 0
 
   for (let i = 0; i < rows.length; i++) {
     const value = getDirectRowDimensionValue(chart, id, rows[i], {
@@ -115,9 +119,15 @@ const calculateDimensionStats = (chart, id, rows, { abs, includeAdvancedStats, r
 
     if (!isValidNumber(value)) continue
 
+    const anomalyRate = getDirectRowDimensionValue(chart, id, rows[i], {
+      dimensionIndex,
+      valueKey: "arp",
+      abs: false,
+    })
+
     count++
     sum += value
-    volume += Math.abs(value)
+    if (isValidNumber(anomalyRate)) anomalySum += anomalyRate
     if (value < min) min = value
     if (value > max) max = value
     if (values) values.push(value)
@@ -130,7 +140,7 @@ const calculateDimensionStats = (chart, id, rows, { abs, includeAdvancedStats, r
     min,
     avg,
     max,
-    arp: 0,
+    arp: anomalySum / count,
   }
 
   if (!includeAdvanced) return stats
@@ -141,13 +151,14 @@ const calculateDimensionStats = (chart, id, rows, { abs, includeAdvancedStats, r
     stddev: calculateStdDev(values, avg),
     p95: calculatePercentile(values, 95),
     range: max - min,
-    volume,
+    volume: calculateVolume(values, chart.getUpdateEvery() / 1000),
   }
 }
 
-const getLatestIndex = (chart, payload) => {
+const getLatestIndex = (chart, payload, followHover) => {
   const all = payload?.all || []
   if (!all.length) return -1
+  if (!followHover) return all.length - 1
 
   const hover = chart.getAttribute("hoverX")
   const index = hover ? chart.getClosestRow(hover[0]) : -1
@@ -157,13 +168,18 @@ const getLatestIndex = (chart, payload) => {
 
 export const createDimensionValueCache = (
   chart,
-  { payload = chart.getPayload(), period = "window", includeAdvancedStats = false } = {}
+  {
+    payload = chart.getPayload(),
+    period = "window",
+    includeAdvancedStats = false,
+    followHover = true,
+  } = {}
 ) => {
   const latestValues = new Map()
   const statsById = new Map()
   const rows = getPeriodRows(chart, payload, period)
   const abs = chart.getAttribute("abs")
-  const latestIndex = getLatestIndex(chart, payload)
+  const latestIndex = getLatestIndex(chart, payload, followHover)
 
   const getLatestValue = (id, valueKey) => {
     const key = `${id}\u0000${valueKey}`
@@ -243,17 +259,41 @@ const useVisibleDimensionsVersion = chart => {
   return version
 }
 
-const useDimensionValueCache = (period, { includeAdvancedStats = false } = {}) => {
+const useHoverVersion = (chart, followHover) => {
+  const [version, bumpVersion] = useReducer(nextVersion, 0)
+
+  useImmediateListener(
+    () => (followHover ? chart.onAttributeChange("hoverX", bumpVersion) : undefined),
+    [chart, followHover]
+  )
+
+  return version
+}
+
+const useDimensionValueCache = (
+  period,
+  { includeAdvancedStats = false, followHover = true } = {}
+) => {
   const chart = useChart()
   const payload = usePayload()
-  const hover = useAttributeValue("hoverX")
+  const hover = useHoverVersion(chart, followHover)
   const overlays = useAttributeValue("overlays")
   const abs = useAttributeValue("abs")
   const visibleDimensionsVersion = useVisibleDimensionsVersion(chart)
 
   return useMemo(
-    () => createDimensionValueCache(chart, { payload, period, includeAdvancedStats }),
-    [chart, payload, period, includeAdvancedStats, hover, overlays, abs, visibleDimensionsVersion]
+    () => createDimensionValueCache(chart, { payload, period, includeAdvancedStats, followHover }),
+    [
+      chart,
+      payload,
+      period,
+      includeAdvancedStats,
+      followHover,
+      hover,
+      overlays,
+      abs,
+      visibleDimensionsVersion,
+    ]
   )
 }
 

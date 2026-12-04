@@ -1,25 +1,49 @@
 import { useEffect, useMemo } from "react"
-import { useChart, useAttributeValue } from "@/components/provider"
-import { fetchComparisonData } from "./dataFetcher"
-import { calculateStats, calculateComparisons } from "./calculations"
+import {
+  useChart,
+  useAttributeValue,
+  useDrawerAction,
+  useForceUpdate,
+  useImmediateListener,
+  useVisibleDimensionIds,
+} from "@/components/provider"
+import { compareRequestAttributes, fetchComparisonData, getCompareRequestKey } from "./dataFetcher"
+import { getComparedUnits, getSharedUnit } from "@/helpers/statistics"
+import { calculateStats, calculateComparisons, blankStats } from "./calculations"
+
+export const mixedUnitsNote = "Select dimensions with the same unit to compare."
 
 export default () => {
   const chart = useChart()
-  const rawPeriods = useAttributeValue("comparePeriods")
-  const loading = useAttributeValue("compareLoading")
+  const storedPeriods = useAttributeValue("comparePeriods")
+  const storedKey = useAttributeValue("compareKey")
+  const compareLoading = useAttributeValue("compareLoading")
   const error = useAttributeValue("compareError")
 
-  const drawerAction = useAttributeValue("drawer.action")
+  const drawerAction = useDrawerAction()
   const tab = useAttributeValue("drawer.tab")
   const overlays = useAttributeValue("overlays")
   const customPeriods = useAttributeValue("customPeriods", [])
   const mainLoaded = useAttributeValue("loaded")
   const mainLoading = useAttributeValue("loading")
   const mainError = useAttributeValue("error")
+  const visibleDimensionIds = useVisibleDimensionIds()
+  const comparable = getSharedUnit(getComparedUnits(chart, visibleDimensionIds)) !== null
 
-  const periods = useMemo(() => {
-    if (!rawPeriods?.length) return []
+  const forceUpdate = useForceUpdate()
+  useImmediateListener(
+    () => chart.onAttributesChange(compareRequestAttributes, forceUpdate),
+    [chart]
+  )
 
+  const current = storedKey === getCompareRequestKey(chart)
+  const rawPeriods = current ? storedPeriods : null
+  const loading = compareLoading || (!!storedPeriods?.length && !current && !error)
+
+  const { periods, dimensionId, mixedUnits } = useMemo(() => {
+    if (!rawPeriods?.length) return { periods: [], dimensionId: undefined, mixedUnits: false }
+
+    const visibleIds = chart.getDimensionIds().length ? visibleDimensionIds : null
     const baseHighlightRange = tab === "selectedArea" ? overlays?.highlight?.range : null
 
     const periodsWithStats = rawPeriods.map(period => {
@@ -33,17 +57,29 @@ export default () => {
         }
       }
 
+      const [after, before] = highlightRange || [period.after, period.before]
+
+      const stats = period.payload
+        ? calculateStats(period.payload, highlightRange, visibleIds)
+        : null
+
       return {
         ...period,
-        stats: period.payload ? calculateStats(period.payload, highlightRange) : null,
+        ...(period.isBase && { label: baseHighlightRange ? "Selection" : "Window" }),
+        interval: { after, before },
+        stats: stats && !comparable ? blankStats(stats) : stats,
       }
     })
 
-    return calculateComparisons(periodsWithStats)
-  }, [rawPeriods, tab, overlays?.highlight?.range])
+    return {
+      periods: calculateComparisons(periodsWithStats),
+      dimensionId: visibleIds?.[0],
+      mixedUnits: !comparable,
+    }
+  }, [rawPeriods, tab, overlays?.highlight?.range, visibleDimensionIds, comparable])
 
   useEffect(() => {
-    if (drawerAction !== "compare") return
+    if (drawerAction !== "compare" && drawerAction !== "overview") return
     if (!chart) return
 
     const fetchData = async () => {
@@ -65,5 +101,5 @@ export default () => {
     return unsubscribe
   }, [drawerAction, customPeriods, mainLoaded, mainLoading, mainError])
 
-  return { periods, loading, error }
+  return { periods, dimensionId, mixedUnits, loading, error }
 }

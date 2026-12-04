@@ -7,10 +7,53 @@ const sanitizeValue = value => {
   return value
 }
 
+const absValue = value => (value === null ? null : Math.abs(value))
+
+const getSamples = ({ min, max, sum, count }) => {
+  if (count === 2) return [min, max]
+  if (count === 3 && sum !== null) return [min, max, sum - min - max]
+  return null
+}
+
+const toAbsStats = ({ min, max, avg, sum, count }) => {
+  if (min === null || max === null)
+    return { min: absValue(min), max: absValue(max), avg: absValue(avg), sum: absValue(sum) }
+  if (min >= 0) return { min, max, avg, sum }
+  if (max <= 0)
+    return { min: Math.abs(max), max: Math.abs(min), avg: absValue(avg), sum: absValue(sum) }
+  const samples = getSamples({ min, max, sum, count })
+  if (!samples)
+    return { min: null, max: Math.max(-min, max), avg: null, sum: null, crossesZero: true }
+
+  const absSamples = samples.map(Math.abs)
+  const absSum = absSamples.reduce((total, value) => total + value, 0)
+  return {
+    min: Math.min(...absSamples),
+    max: Math.max(...absSamples),
+    avg: absSum / count,
+    sum: absSum,
+  }
+}
+
+const toTimeframe = (stats, abs) => {
+  const timeframe = {
+    min: sanitizeValue(stats[0]),
+    avg: sanitizeValue(stats[1]),
+    max: sanitizeValue(stats[2]),
+    sum: sanitizeValue(stats[3]),
+    count: sanitizeValue(stats[4]),
+    anomaly_count: sanitizeValue(stats[5]),
+  }
+  if (!abs) return timeframe
+
+  return { ...timeframe, ...toAbsStats(timeframe) }
+}
+
 export const transformWeightsData = (weightsResponse, groupByOrder, chart) => {
   if (!weightsResponse?.result || !groupByOrder?.length) return []
 
   const { result, v_schema } = weightsResponse
+  const abs = chart.getAttribute("abs")
 
   const weightIndex = v_schema?.items?.findIndex(item => item.name === "weight") ?? 0
   const timeframeIndex = v_schema?.items?.findIndex(item => item.name === "timeframe") ?? 1
@@ -59,14 +102,7 @@ export const transformWeightsData = (weightsResponse, groupByOrder, chart) => {
         sum: weightStats[3],
         count: weightStats[4],
       },
-      timeframe: {
-        min: sanitizeValue(timeframeStats[0]),
-        avg: sanitizeValue(timeframeStats[1]),
-        max: sanitizeValue(timeframeStats[2]),
-        sum: sanitizeValue(timeframeStats[3]),
-        count: sanitizeValue(timeframeStats[4]),
-        anomaly_count: sanitizeValue(timeframeStats[5]),
-      },
+      timeframe: toTimeframe(timeframeStats, abs),
       anomalyRate: timeframeStats[4] > 0 ? (timeframeStats[5] * 100) / timeframeStats[4] : 0,
       contribution: weightStats[3],
       level: 0,
@@ -81,6 +117,19 @@ const aggregateStats = (statsArray, statType) => {
   const values = statsArray.filter(stats => stats && typeof stats === "object")
   if (!values.length) return null
 
+  const count = values.reduce((acc, s) => acc + (s.count || 0), 0)
+
+  if (values.some(s => s.crossesZero))
+    return {
+      min: null,
+      max: Math.max(...values.map(s => s.max).filter(v => v != null)),
+      sum: null,
+      avg: null,
+      count,
+      anomaly_count: values.reduce((acc, s) => acc + (s.anomaly_count || 0), 0),
+      crossesZero: true,
+    }
+
   return {
     min: Math.min(...values.map(s => s.min).filter(v => v != null)),
     max: Math.max(...values.map(s => s.max).filter(v => v != null)),
@@ -88,10 +137,10 @@ const aggregateStats = (statsArray, statType) => {
     avg:
       statType === "weight"
         ? values.reduce((acc, s) => acc + (s.sum || 0), 0) /
-            values.filter(s => s.count > 0).length || 0
+            values.reduce((acc, s) => acc + (s.count || 0), 0) || 0
         : values.reduce((acc, s) => acc + (s.avg || 0) * (s.count || 0), 0) /
             values.reduce((acc, s) => acc + (s.count || 0), 0) || 0,
-    count: values.reduce((acc, s) => acc + (s.count || 0), 0),
+    count,
     anomaly_count:
       statType === "timeframe"
         ? values.reduce((acc, s) => acc + (s.anomaly_count || 0), 0)

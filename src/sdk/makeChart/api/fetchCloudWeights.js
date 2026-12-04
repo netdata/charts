@@ -1,10 +1,15 @@
-import { getChartURLOptions, getChartPayload, getWeightsWindow } from "./helpers"
+import {
+  getChartURLOptions,
+  getChartPayload,
+  getWeightsWindow,
+  parseWeightsResponse,
+} from "./helpers"
 import { getWeightsBaseline } from "@/sdk/correlationBaseline"
 import { scopedDimensions, scopedLabels } from "@/sdk/dataQuery/request"
 
 const wildcardArray = ["*"]
 
-const getPayload = (chart, attrs = {}) => {
+export const getPayload = (chart, attrs = {}) => {
   const chartAttributes = chart.getAttributes()
   const chartPayload = getChartPayload(chart, attrs)
   const { after, before, points, time_group, time_resampling } = chartPayload
@@ -100,5 +105,5 @@ export default (chart, { attrs, ...options } = {}) => {
     method: "POST",
     body: JSON.stringify(payload),
     ...options,
-  }).then(response => response.json())
+  }).then(parseWeightsResponse)
 }

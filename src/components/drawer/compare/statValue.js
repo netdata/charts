@@ -1,15 +1,8 @@
 import { Flex, Text, TextMicro, TextSmall } from "@netdata/netdata-ui"
-import { stripRateUnit } from "@/helpers/units"
-import { useValueWithUnit } from "@/components/provider"
+import useStatReading from "./useStatReading"
 
-const getDisplayUnit = (unit, integrated) => (integrated ? stripRateUnit(unit) : unit)
-
-const StatValue = ({ value, valueKey, prominent, justifyContent }) => {
-  const { convertedValue, convertedUnit } = useValueWithUnit(value, {
-    valueKey,
-    scaleByValue: true,
-  })
-  const displayUnit = getDisplayUnit(convertedUnit, valueKey === "volume")
+const StatValue = ({ value, valueKey, dimensionId, prominent, justifyContent }) => {
+  const { convertedValue, displayUnit } = useStatReading(value, valueKey, { dimensionId })
   const Value = prominent ? Text : TextSmall
 
   return (
@@ -23,7 +16,7 @@ const StatValue = ({ value, valueKey, prominent, justifyContent }) => {
       <Value strong textAlign={justifyContent === "end" ? "right" : undefined} whiteSpace="nowrap">
         {convertedValue}
       </Value>
-      {!!displayUnit && (
+      {value != null && !!displayUnit && (
         <TextMicro
           color="textDescription"
           whiteSpace="nowrap"

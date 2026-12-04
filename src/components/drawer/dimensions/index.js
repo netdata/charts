@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from "react"
 import { Flex, Table, TextSmall, downloadCsvAction } from "@netdata/netdata-ui"
 import { uppercase } from "@/helpers/objectTransform"
-import { useChart, useDimensionIds, useAttributeValue } from "@/components/provider/selectors"
+import { useChart, useAttributeValue } from "@/components/provider/selectors"
 // import { BarsChart } from "@/components/bars"
 import {
   labelColumn,
@@ -17,7 +17,8 @@ import {
   volumeColumn,
 } from "./columns"
 import useDimensionValueCache from "./useDimensionValueCache"
-import { matchesSearch } from "@/components/drawer/search"
+import useFilteredDimensionIds from "./useFilteredDimensionIds"
+import useWithVolume from "@/components/drawer/useWithVolume"
 
 const useColumns = (period, options = {}) => {
   const chart = useChart()
@@ -52,7 +53,7 @@ const useColumns = (period, options = {}) => {
           stdDevColumn(chart, columnOptions),
           p95Column(chart, columnOptions),
           rangeColumn(chart, columnOptions),
-          volumeColumn(chart, columnOptions),
+          ...(options.withVolume ? [volumeColumn(chart, columnOptions)] : []),
         ],
       },
       // {
@@ -67,7 +68,7 @@ const useColumns = (period, options = {}) => {
       //   ],
       // },
     ]
-  }, [period, !!hover, options.valueCache])
+  }, [period, !!hover, options.valueCache, options.withVolume])
 }
 
 const meta = (row, cell, index) => ({
@@ -82,29 +83,21 @@ const meta = (row, cell, index) => ({
 })
 
 const Dimensions = () => {
-  const dimensionIds = useDimensionIds()
-
   const tab = useAttributeValue("drawer.tab")
   const period = tab === "selectedArea" ? "highlight" : "window"
 
   const showAdvancedStats = useAttributeValue("drawer.showAdvancedStats", false)
-  const valueCache = useDimensionValueCache(period, { includeAdvancedStats: showAdvancedStats })
-  const columns = useColumns(period, { valueCache })
-
   const chart = useChart()
+  const withVolume = useWithVolume()
+  const valueCache = useDimensionValueCache(period, { includeAdvancedStats: showAdvancedStats })
+  const columns = useColumns(period, { valueCache, withVolume })
+
   const search = useAttributeValue("drawer.valuesSearch", "")
   const onSearch = useCallback(
     query => chart.updateAttribute("drawer.valuesSearch", query),
     [chart]
   )
-  const filteredDimensionIds = useMemo(
-    () =>
-      dimensionIds.filter(id =>
-        matchesSearch([chart.getDimensionName(id), chart.getRawDimensionName(id)], search)
-      ),
-    [chart, dimensionIds, search]
-  )
-  useMemo(() => chart.makeChartUI("custom", "bars"), [])
+  const filteredDimensionIds = useFilteredDimensionIds(search)
 
   const columnVisibility = useMemo(
     () => ({

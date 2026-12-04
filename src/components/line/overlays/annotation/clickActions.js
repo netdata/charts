@@ -8,6 +8,7 @@ import xIcon from "@netdata/netdata-ui/dist/components/icon/assets/x.svg"
 import Icon, { Button } from "@/components/icon"
 import Tooltip from "@/components/tooltip"
 import { useAttributeValue, useChart, useFormatDate, useFormatTime } from "@/components/provider"
+import clearClickedPoint from "@/helpers/clearClickedPoint"
 import { Divider } from "../highlight"
 
 const Bar = styled(Flex).attrs({
@@ -39,11 +40,7 @@ const ClickActions = ({ annotation }) => {
 
   const close = () => chart.updateAttribute("draftAnnotation", null)
 
-  const clear = () => {
-    chart.updateAttributes({ draftAnnotation: null, clickX: null })
-    chart.trigger("clickPointClear")
-    chart.sdk.trigger("clickPointClear", chart)
-  }
+  const clear = () => clearClickedPoint(chart)
 
   return (
     <Bar data-track={chart.track("click-actions")}>

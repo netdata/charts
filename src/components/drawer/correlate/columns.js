@@ -1,6 +1,8 @@
 import { Flex, Icon, TextMicro, TextSmall } from "@netdata/netdata-ui"
 import Sparkline from "./sparkline"
 import { ValueUnitGrid, ValueUnitHeader } from "@/components/line/dimensions/valueWithUnit"
+import { formatChange } from "@/components/drawer/format"
+import { formatScore } from "@/components/drawer/modern/correlate/format"
 
 const valueColumnSize = 144
 const valueColumnMinSize = 120
@@ -12,10 +14,6 @@ const getWeightColor = weight => {
   if (absWeight >= 0.2) return "textLite"
   return "textDescription"
 }
-
-export const formatWeight = weight => ((1 - weight) * 100).toFixed(1)
-
-export const formatChange = change => `${change > 0 ? "+" : ""}${change.toFixed(1)}`
 
 export const nameColumn = () => ({
   id: "name",
@@ -74,7 +72,7 @@ export const nameColumn = () => ({
   },
 })
 
-export const correlationColumn = () => ({
+export const correlationColumn = chart => ({
   id: "correlation",
   header: <ValueUnitHeader label="Correlation" />,
   headerString: () => "Correlation",
@@ -90,8 +88,7 @@ export const correlationColumn = () => ({
 
     return (
       <ValueUnitGrid
-        value={formatWeight(weight)}
-        unit="%"
+        value={`${formatScore(chart, weight)}%`}
         detail={item.kind === "dimension" ? item.correlationStrength : undefined}
         color={getWeightColor(weight)}
       />
@@ -100,7 +97,7 @@ export const correlationColumn = () => ({
   sortingFn: "basic",
 })
 
-export const changeColumn = () => ({
+export const changeColumn = chart => ({
   id: "change",
   header: <ValueUnitHeader label="Change" />,
   headerString: () => "Change",
@@ -115,7 +112,7 @@ export const changeColumn = () => ({
 
     const change = getValue()
     const color = change > 0 ? "warning" : change < 0 ? "primary" : "textLite"
-    return <ValueUnitGrid value={formatChange(change)} unit="%" color={color} />
+    return <ValueUnitGrid value={formatChange(chart, change)} color={color} />
   },
   sortingFn: "basic",
 })
@@ -124,11 +121,7 @@ export const sparklineColumn = () => ({
   id: "sparkline",
   header: (
     <Flex alignItems="center" gap={1} width="100%">
-      <Flex
-        flex={false}
-        basis={`${valueColumnSize}px`}
-        width={`${valueColumnSize}px`}
-      >
+      <Flex flex={false} basis={`${valueColumnSize}px`} width={`${valueColumnSize}px`}>
         <ValueUnitHeader label="Value" />
       </Flex>
       <TextMicro strong>Trend</TextMicro>
@@ -141,8 +134,8 @@ export const sparklineColumn = () => ({
   cell: ({ row }) => {
     if (row.original.kind !== "dimension") return null
 
-    const dimensions =
-      row.original.searchSiblings || row.getParentRow()?.original.children || [row.original]
+    const dimensions = row.original.searchSiblings ||
+      row.getParentRow()?.original.children || [row.original]
 
     return (
       <Flex width="100%" height="32px">
