@@ -4,11 +4,9 @@ import {
   getMainPeriodPayload,
   normalizeComparisonPayload,
   fetchComparisonData,
-  getCompareRequestKey,
 } from "./dataFetcher"
 import { calculateStats, extractDimensionValues } from "./calculations"
 import { makeTestChart } from "@jest/testUtilities"
-import makeDefaultSDK from "@/makeDefaultSDK"
 import { makePayload, makeWave } from "../../../../fixtures/makeWavePayload"
 
 const customPeriods = [
@@ -235,6 +233,33 @@ describe("dataFetcher", () => {
       expect(chart.getAttribute("comparePeriods")).toBe(result)
     })
 
+    it("keys the results to the request the chart loaded", async () => {
+      await loadChart(chart)
+
+      await fetchComparisonData(chart)
+
+      expect(chart.getAttribute("dataRequestKey")).toEqual(expect.any(String))
+      expect(chart.getAttribute("compareKey")).toBe(chart.getAttribute("dataRequestKey"))
+    })
+
+    it("keys the results to the payload it compared, not to a newer pending request", async () => {
+      await loadChart(chart)
+      const loadedKey = chart.getAttribute("dataRequestKey")
+      const getChart = chart.getChart
+      chart.getChart = (requestChart, options) =>
+        options?.attrs?.after === undefined
+          ? new Promise(() => {})
+          : getChart(requestChart, options)
+
+      chart.updateAttribute("dimensionsScope", ["user"])
+      chart.fetch()
+      expect(chart.getAttribute("dataRequestKey")).not.toBe(loadedKey)
+
+      await fetchComparisonData(chart)
+
+      expect(chart.getAttribute("compareKey")).toBe(loadedKey)
+    })
+
     it("uses a successful empty main payload without refetching it", async () => {
       chart.updateAttribute("loaded", true)
       chart.updateAttribute("customPeriods", [])
@@ -313,58 +338,5 @@ describe("dataFetcher", () => {
       expect(chart.getAttribute("compareError")).toBeNull()
       expect(chart.getAttribute("compareLoading")).toBe(false)
     })
-  })
-})
-
-describe("getCompareRequestKey", () => {
-  const probe = value => {
-    if (Array.isArray(value)) return [...value, "probe"]
-    if (typeof value === "number") return value + 7
-    if (typeof value === "string") return `${value}-probe`
-    if (typeof value === "boolean") return !value
-    if (value && typeof value === "object") return { ...value, probe: { labels: { env: "prod" } } }
-    return ["probe"]
-  }
-
-  it.each([
-    ["cloud", false],
-    ["agent", true],
-  ])("changes exactly when the %s chart would fetch new data", (_, agent) => {
-    let calls = 0
-    const sdk = makeDefaultSDK({ attributes: { locale: "en-US" } })
-    const chart = sdk.makeChart({
-      getChart: () => {
-        calls++
-        return new Promise(() => {})
-      },
-      attributes: {
-        agent,
-        after: -900,
-        before: 0,
-        selectedNodeLabelsFilter: ["env|prod"],
-        nodesById: { "node-a": { labels: { env: "prod" } } },
-      },
-    })
-    sdk.appendChild(chart)
-    chart.fetch()
-
-    const mismatched = Object.keys(chart.getAttributes()).filter(name => {
-      const value = chart.getAttribute(name)
-      if (typeof value === "function") return false
-
-      const key = getCompareRequestKey(chart)
-      const fetched = calls
-      chart.setAttribute(name, probe(value))
-      chart.fetch()
-      const refetched = calls > fetched
-      const keyChanged = getCompareRequestKey(chart) !== key
-      chart.setAttribute(name, value)
-      chart.fetch()
-
-      return refetched !== keyChanged
-    })
-
-    expect(mismatched).toEqual([])
-    chart.destroy()
   })
 })

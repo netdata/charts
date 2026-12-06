@@ -4,15 +4,11 @@ import { makeTestChart } from "@jest/testUtilities"
 import makeDefaultSDK from "@/makeDefaultSDK"
 import ChartProvider from "@/components/provider"
 import { makePayload, makeWave } from "../../../../fixtures/makeWavePayload"
-import {
-  getCompareRequestKey,
-  getMainPeriodPayload,
-  normalizeComparisonPayload,
-} from "./dataFetcher"
+import { getMainPeriodPayload, normalizeComparisonPayload } from "./dataFetcher"
 
 const makeCompareChart = options => {
   const result = makeTestChart(options)
-  result.chart.updateAttribute("compareKey", getCompareRequestKey(result.chart))
+  result.chart.updateAttribute("compareKey", result.chart.getAttribute("dataRequestKey"))
   return result
 }
 
@@ -339,11 +335,16 @@ describe("useData", () => {
         dimensions: [{ id: "user", values: makeWave({ center, amplitude: 0, ripple: 0 }) }],
       })
 
-    const makeHostChart = () => {
+    const isFirstRequest = requestChart =>
+      requestChart.getAttribute("host") === hostA &&
+      !requestChart.getAttribute("dimensionsScope")?.length
+
+    const makeHostChart = ({ failing = false } = {}) => {
       const held = []
       let holding = true
       const getChart = requestChart => {
-        if (requestChart.getAttribute("host") === hostA) return Promise.resolve(hostPayload(10))
+        if (isFirstRequest(requestChart)) return Promise.resolve(hostPayload(10))
+        if (failing) return Promise.reject(new Error("Host B is down"))
         if (!holding) return Promise.resolve(hostPayload(20))
         return new Promise(resolve => held.push(() => resolve(hostPayload(20))))
       }
@@ -389,6 +390,82 @@ describe("useData", () => {
 
       await waitFor(() => expect(averages(result)).toEqual([20, 20, 20]))
       expect(result.current.loading).toBe(false)
+    })
+
+    it("reports the new host's failure instead of loading", async () => {
+      const { chart } = makeHostChart({ failing: true })
+      await act(() => loadChart(chart))
+      const wrapper = ({ children }) => <ChartProvider chart={chart}>{children}</ChartProvider>
+      const { result } = renderHook(() => useData(), { wrapper })
+      await waitFor(() => expect(averages(result)).toEqual([10, 10, 10]))
+
+      await act(async () => {
+        chart.updateAttribute("host", hostB)
+        await chart.fetch()
+      })
+
+      expect(chart.getAttribute("error")).toBe("Host B is down")
+      expect(chart.getAttribute("loading")).toBe(false)
+      expect(result.current).toMatchObject({
+        periods: [],
+        loading: false,
+        error: "Host B is down",
+      })
+    })
+
+    it("does not compare a previous host's late response under the new host's request", async () => {
+      const getChart = (requestChart, options) => {
+        if (requestChart.getAttribute("host") === hostA) return Promise.resolve(hostPayload(10))
+        if (options?.attrs?.after !== undefined) return Promise.resolve(hostPayload(20))
+        return new Promise(() => {})
+      }
+      const sdk = makeDefaultSDK({ attributes: { locale: "en-US" } })
+      const chart = sdk.makeChart({
+        getChart,
+        attributes: {
+          agent: true,
+          host: hostA,
+          after: -900,
+          before: 0,
+          contextScope: ["system.cpu"],
+          drawer: { action: "compare" },
+        },
+      })
+      sdk.appendChild(chart)
+      const wrapper = ({ children }) => <ChartProvider chart={chart}>{children}</ChartProvider>
+      const { result } = renderHook(() => useData(), { wrapper })
+
+      await act(async () => {
+        await chart.fetch()
+        chart.updateAttribute("host", hostB)
+        chart.fetch()
+      })
+      await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+
+      expect(chart.getAttribute("loading")).toBe(true)
+      expect(chart.getAttribute("compareKey")).not.toBe(chart.getAttribute("dataRequestKey"))
+      expect(result.current.periods).toEqual([])
+    })
+
+    it("hides the previous totals while a changed dimensions scope loads", async () => {
+      const { chart, held, release } = makeHostChart()
+      await act(() => loadChart(chart))
+      const wrapper = ({ children }) => <ChartProvider chart={chart}>{children}</ChartProvider>
+      const { result } = renderHook(() => useData(), { wrapper })
+      await waitFor(() => expect(averages(result)).toEqual([10, 10, 10]))
+
+      act(() => {
+        chart.updateAttribute("dimensionsScope", ["user"])
+        chart.fetch()
+      })
+      await waitFor(() => expect(held).toHaveLength(1))
+
+      expect(result.current.periods).toEqual([])
+      expect(result.current.loading).toBe(true)
+
+      await act(async () => release())
+
+      await waitFor(() => expect(averages(result)).toEqual([20, 20, 20]))
     })
   })
 })

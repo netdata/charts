@@ -2,6 +2,7 @@ import { waitFor } from "@testing-library/react"
 import { makeTestChart } from "@jest/testUtilities"
 import systemLoadLine from "../../../../fixtures/systemLoadLine"
 import { makePayload, makeWave } from "../../../../fixtures/makeWavePayload"
+import { transformWeightsData } from "../drillDown/dataTransformer"
 import {
   getAnomalyPeak,
   getPeakTarget,
@@ -204,6 +205,8 @@ describe("Expanded view summary", () => {
       label,
       contribution,
       anomalyRate,
+      unit: "B",
+      unitDimensionId: label,
       groupedBy: { dimension: label },
       children: [],
     })
@@ -238,62 +241,81 @@ describe("Expanded view summary", () => {
   })
 
   describe("contributors whose units differ", () => {
-    const chart = () => {
-      const units = ["%", "By/s", "By/s"]
-      const ids = ["pct", "rate", "rate2"]
-      const { chart } = makeTestChart({
-        attributes: {
-          units,
-          desiredUnits: units.map(() => "auto"),
-          viewDimensions: { grouped: ["dimension"], ids, names: ids, units, contexts: ids },
-          dimensionIds: ids,
-        },
-      })
-      chart.updateDimensions()
-      return chart
-    }
-    const leaf = (id, contribution) => ({
+    const leaf = (id, contribution, unit) => ({
       id,
       label: id,
       contribution,
+      unit,
+      unitDimensionId: id,
       groupedBy: { dimension: id },
     })
 
     it("lists none, and says so, when the candidates mix units", () => {
-      const tree = [leaf("pct", 30), leaf("rate", 10)]
+      const tree = [leaf("pct", 30, "%"), leaf("rate", 10, "By/s")]
 
-      expect(getTopContributors(tree, 3, ["dimension"], chart())).toEqual([])
-      expect(contributorsMixUnits(tree, chart())).toBe(true)
+      expect(getTopContributors(tree, 3, ["dimension"])).toEqual([])
+      expect(contributorsMixUnits(tree)).toBe(true)
     })
 
-    it("lists none on a chart grouped by dimension and node", () => {
-      const ids = ["reads,node-a", "latency,node-a"]
-      const units = ["MiB/s", "ms"]
-      const { chart: grouped } = makeTestChart({
-        attributes: {
-          units,
-          desiredUnits: units.map(() => "auto"),
-          viewDimensions: { grouped: ["dimension", "node"], ids, names: ids, units, contexts: ids },
-          dimensionIds: ids,
-        },
-      })
-      grouped.updateDimensions()
-      const tree = [leaf("reads", 10), leaf("latency", 200)]
+    describe("on a chart split by node", () => {
+      const nodeRows = (units, groupBy = ["node"]) => {
+        const ids = ["value,node-a", "value,node-b", "value,node-c"]
+        const { chart: split } = makeTestChart({
+          attributes: {
+            units: [...new Set(units)],
+            desiredUnits: units.map(() => "auto"),
+            viewDimensions: { grouped: ["dimension", "node"], ids, names: ids, units },
+            dimensionIds: ids,
+          },
+        })
+        split.updateDimensions()
+        const result = ["node-a", "node-b"].map((id, index) => ({
+          id,
+          nm: id,
+          v: [
+            [0, 0, 0, 30 - index * 20, 1],
+            [1, 2, 3, 4, 100, 0],
+          ],
+        }))
+        return transformWeightsData({ result }, groupBy, split)
+      }
 
-      expect(getTopContributors(tree, 3, ["dimension"], grouped)).toEqual([])
-      expect(contributorsMixUnits(tree, grouped)).toBe(true)
+      it("lists nodes that share a unit, though another node's unit differs", () => {
+        expect(
+          getTopContributors(nodeRows(["MiB/s", "MiB/s", "ms"]), 3, ["node"]).map(
+            ({ id, share }) => [id, share]
+          )
+        ).toEqual([
+          ["node-a", 75],
+          ["node-b", 25],
+        ])
+      })
+
+      it("lists none when the nodes differ in unit", () => {
+        const rows = nodeRows(["MiB/s", "ms", "ms"])
+
+        expect(getTopContributors(rows, 3, ["node"])).toEqual([])
+        expect(contributorsMixUnits(rows)).toBe(true)
+      })
+
+      it("lists none when the rows' units are unknown", () => {
+        const rows = nodeRows(["MiB/s", "ms", "ms"], ["instance"])
+
+        expect(getTopContributors(rows, 3, ["instance"])).toEqual([])
+        expect(contributorsMixUnits(rows)).toBe(true)
+      })
     })
 
     it("lists candidates that share a unit", () => {
-      const tree = [leaf("rate", 30), leaf("rate2", 10)]
+      const tree = [leaf("rate", 30, "By/s"), leaf("rate2", 10, "By/s")]
 
       expect(
-        getTopContributors(tree, 3, ["dimension"], chart()).map(({ id, share }) => [id, share])
+        getTopContributors(tree, 3, ["dimension"]).map(({ id, share }) => [id, share])
       ).toEqual([
         ["rate", 75],
         ["rate2", 25],
       ])
-      expect(contributorsMixUnits(tree, chart())).toBe(false)
+      expect(contributorsMixUnits(tree)).toBe(false)
     })
   })
 
@@ -302,6 +324,7 @@ describe("Expanded view summary", () => {
       id: label,
       label,
       contribution: 10 - index,
+      unit: "B",
       level: 0,
       groupedBy: { dimension: label, node: "n1" },
     }))
@@ -317,6 +340,7 @@ describe("Expanded view summary", () => {
             id: "n1|user",
             label: "user",
             contribution: 15,
+            unit: "B",
             level: 1,
             groupedBy: { node: "n1", dimension: "user" },
           },
@@ -324,6 +348,7 @@ describe("Expanded view summary", () => {
             id: "n1|irq",
             label: "irq",
             contribution: 5,
+            unit: "B",
             level: 1,
             groupedBy: { node: "n1", dimension: "irq" },
           },

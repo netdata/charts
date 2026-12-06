@@ -30,10 +30,7 @@ const meta = () => ({
 const DrillDown = () => {
   const chart = useChart()
   const { hierarchicalData: unsharedData, loading, error, groupedBy } = useData()
-  const hierarchicalData = useMemo(
-    () => withShares(withTotals(unsharedData || [], chart), chart),
-    [unsharedData, chart]
-  )
+  const hierarchicalData = useMemo(() => withShares(withTotals(unsharedData || [])), [unsharedData])
 
   const [expanded, onExpandedChange] = useAttribute("drilldown.expanded")
   const sortBy = useAttributeValue("drilldown.sortBy", [])

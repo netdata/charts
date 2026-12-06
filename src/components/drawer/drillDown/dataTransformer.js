@@ -1,4 +1,5 @@
 import { getNodeDisplayName } from "@/helpers/nodeDisplayName"
+import { getRowsUnit, makeUnitResolver } from "./units"
 
 const sanitizeValue = value => {
   if (value === Infinity || value === -Infinity || !Number.isFinite(value)) {
@@ -58,6 +59,7 @@ export const transformWeightsData = (weightsResponse, groupByOrder, chart) => {
   const weightIndex = v_schema?.items?.findIndex(item => item.name === "weight") ?? 0
   const timeframeIndex = v_schema?.items?.findIndex(item => item.name === "timeframe") ?? 1
   const nodes = chart.getAttribute("nodes", [])
+  const resolveUnit = makeUnitResolver(chart.getAttribute("viewDimensions"), groupByOrder)
 
   return result.map(item => {
     const { id, nm, v } = item
@@ -95,6 +97,7 @@ export const transformWeightsData = (weightsResponse, groupByOrder, chart) => {
       groupedBy: groupedByFields,
       groupedByNames,
       groupedByRawNames,
+      ...resolveUnit(groupedByFields),
       weight: {
         min: weightStats[0],
         avg: weightStats[1],
@@ -222,6 +225,7 @@ export const buildHierarchicalTree = (flatData, groupByOrder) => {
   Object.values(nodesByKey).forEach(node => {
     if (node.isGroupNode) {
       const belongingItems = groupItemsByNode.get(node) || []
+      Object.assign(node, getRowsUnit(belongingItems))
 
       if (belongingItems.length > 0) {
         const weightStats = aggregateStats(

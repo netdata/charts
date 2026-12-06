@@ -1,12 +1,11 @@
-import { getSharedUnitDimensionId } from "@/components/drawer/drillDown/units"
+import { hasUnit } from "@/components/drawer/drillDown/units"
 
-const withTotals = (rows, chart) =>
+const withTotals = rows =>
   rows.map(row => {
     if (!row.children?.length) return row
 
-    const children = withTotals(row.children, chart)
-    const unitDimensionId = chart ? getSharedUnitDimensionId(chart, children) : undefined
-    const mixedUnits = unitDimensionId === null
+    const children = withTotals(row.children)
+    const mixedUnits = !hasUnit(row)
     const averages = children.map(child => child.timeframe?.avg)
     const total =
       mixedUnits || averages.some(avg => avg == null)
@@ -17,7 +16,6 @@ const withTotals = (rows, chart) =>
       ...row,
       children,
       mixedUnits,
-      unitDimensionId,
       timeframe: {
         ...row.timeframe,
         min: null,

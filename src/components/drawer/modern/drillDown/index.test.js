@@ -77,7 +77,7 @@ describe("Modern drill down", () => {
   it("shows the share the overview reports for the same row", async () => {
     const contributions = { a: 7, b: 11, c: 2 }
     const [top] = getTopContributors(
-      Object.entries(contributions).map(([id, contribution]) => ({ id, contribution })),
+      Object.entries(contributions).map(([id, contribution]) => ({ id, contribution, unit: "" })),
       1
     )
     const { chart } = await renderDrillDown({
@@ -208,6 +208,56 @@ describe("Modern drill down", () => {
           .map(cell => cell.textContent)
       ).toEqual(["B/s"])
       expect(within(group).getAllByText("4")).toHaveLength(1)
+    })
+  })
+
+  describe("a leaf's unit on a chart split by node", () => {
+    const renderByNode = async groupBy => {
+      const units = ["MiB/s", "ms"]
+      const ids = ["value,node-a", "value,node-b"]
+      const { chart } = await renderDrillDown({
+        units,
+        desiredUnits: units.map(() => "auto"),
+        viewDimensions: { grouped: ["dimension", "node"], ids, names: ids, units },
+        dimensionIds: ids,
+        visibleDimensionIds: ids,
+        drilldown: { ...initialAttributes.drilldown, sortBy: [{ id: "label", desc: true }] },
+      })
+      chart.updateDimensions()
+      await setData(chart, weights([row("node-a", 30), row("node-b", 10)], groupBy))
+    }
+
+    const unitCells = item =>
+      within(item)
+        .getAllByTestId("value-unit-cell")
+        .map(cell => cell.textContent)
+
+    it("shows a node's figures in that node's unit", async () => {
+      await renderByNode(["node"])
+
+      const [first] = screen.getAllByTestId("netdata-table-row")
+
+      expect(within(first).getByText("node-b")).toBeInTheDocument()
+      expect(unitCells(first)).toEqual(["ms", "ms", "ms"])
+    })
+
+    it("shows the number with no unit, and explains why, rather than borrowing the chart's first unit", async () => {
+      await renderByNode(["instance"])
+
+      const [first] = screen.getAllByTestId("netdata-table-row")
+
+      expect(unitCells(first)).toEqual(["", "", ""])
+      expect(within(first).queryByText(/unknown/)).not.toBeInTheDocument()
+
+      await act(async () =>
+        fireEvent.mouseEnter(
+          within(within(first).getByTestId("netdata-table-cell-avg")).getByTestId("value-unit-grid")
+        )
+      )
+
+      expect(
+        await screen.findByText("Unit unknown: this row matches series with different units.")
+      ).toBeInTheDocument()
     })
   })
 

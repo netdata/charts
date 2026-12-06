@@ -57,8 +57,7 @@ export const getLiveFetchBefore = ({
 }
 
 export const getChartPayload = (chart, attrs = {}) => {
-  const ui = chart.getUI()
-  const width = chart.getAttribute("containerWidth", ui.getChartWidth())
+  const width = chart.getAttribute("containerWidth", chart.getUI?.()?.getChartWidth())
 
   const {
     after,

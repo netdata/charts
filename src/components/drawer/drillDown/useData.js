@@ -66,6 +66,11 @@ export default () => {
   const drawerAction = useDrawerAction()
   const nodesById = useAttributeValue("nodesById")
   const abs = useAttributeValue("abs")
+  const viewDimensions = useAttributeValue("viewDimensions")
+  const seriesUnits = useMemo(() => {
+    const { ids, units, contexts, grouped } = viewDimensions || {}
+    return JSON.stringify([ids, units, contexts, grouped])
+  }, [viewDimensions])
 
   const forceUpdate = useForceUpdate()
   useImmediateListener(() => chart.onAttributesChange(requestInputs, forceUpdate), [chart])
@@ -83,7 +88,7 @@ export default () => {
     const flatData = transformWeightsData(rawData, responseGroupBy, chart)
     const hierarchicalData = buildHierarchicalTree(flatData, groupedBy)
     return { hierarchicalData, groupedBy }
-  }, [rawData, groupBy, chart, nodesById, abs])
+  }, [rawData, groupBy, chart, nodesById, abs, seriesUnits])
 
   useEffect(() => {
     if (drawerAction !== "drillDown" && drawerAction !== "overview") return

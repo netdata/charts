@@ -15,6 +15,84 @@ const rawPayload = {
   },
 }
 
+describe("superseded requests", () => {
+  const hostA = "http://agent-a:19999"
+  const hostB = "http://agent-b:19999"
+
+  const makeHostChart = getChart => {
+    const sdk = makeDefaultSDK({ attributes: { locale: "en-US" } })
+    const chart = sdk.makeChart({
+      getChart,
+      attributes: { agent: true, host: hostA, after: -900, before: 0 },
+    })
+    sdk.appendChild(chart)
+    return chart
+  }
+
+  const switchToHostB = chart => {
+    const keyA = chart.getAttribute("dataRequestKey")
+    chart.updateAttribute("host", hostB)
+    chart.fetch()
+    const keyB = chart.getAttribute("dataRequestKey")
+    expect(keyB).not.toBe(keyA)
+    return keyB
+  }
+
+  const flushQueuedProcessing = () => new Promise(resolve => setTimeout(resolve, 0))
+
+  it("drops a response whose processing was queued when a newer request started", async () => {
+    const chart = makeHostChart(requestChart =>
+      requestChart.getAttribute("host") === hostA
+        ? Promise.resolve(rawPayload)
+        : new Promise(() => {})
+    )
+
+    await chart.fetch()
+    const keyB = switchToHostB(chart)
+    await flushQueuedProcessing()
+
+    expect(chart.getPayload().data).toEqual([])
+    expect(chart.getAttributes()).toMatchObject({
+      loaded: false,
+      loading: true,
+      dataRequestKey: keyB,
+    })
+    expect(chart.getAttribute("payloadRequestKey")).toBeUndefined()
+    chart.destroy()
+  })
+
+  it("ignores a failure of a request that a newer request superseded", async () => {
+    let failA
+    const chart = makeHostChart(requestChart =>
+      requestChart.getAttribute("host") === hostA
+        ? new Promise((_, reject) => {
+            failA = reject
+          })
+        : new Promise(() => {})
+    )
+
+    const fetchA = chart.fetch()
+    switchToHostB(chart)
+    failA(new Error("Host A is down"))
+    await fetchA
+
+    expect(chart.getAttribute("error")).toBeFalsy()
+    expect(chart.getAttribute("loading")).toBe(true)
+    chart.destroy()
+  })
+
+  it("records the request key of the payload it accepts", async () => {
+    const chart = makeHostChart(() => Promise.resolve(rawPayload))
+
+    await chart.fetch()
+    await flushQueuedProcessing()
+
+    expect(chart.getPayload().data).toHaveLength(2)
+    expect(chart.getAttribute("payloadRequestKey")).toBe(chart.getAttribute("dataRequestKey"))
+    chart.destroy()
+  })
+})
+
 describe("makeDataFetch", () => {
   let mockChart
   let mockRoot
@@ -183,6 +261,7 @@ describe("makeDataFetch", () => {
       processing: false,
       loading: true,
       fetchStartedAt: 1000000000,
+      dataRequestKey: expect.any(String),
     })
   })
 
@@ -236,14 +315,13 @@ describe("makeDataFetch", () => {
     resolves[0](rawPayload)
     await firstFetch
 
-    chart.updateAttribute("selectedDimensions", ["value"])
     global.Date.now.mockReturnValue(1001500)
-    const secondFetch = chart.fetch()
-
     await new Promise(resolve => setTimeout(resolve, 0))
 
     expect(chart.getAttribute("liveAnchor")).toBe(1001000)
 
+    chart.updateAttribute("selectedDimensions", ["value"])
+    const secondFetch = chart.fetch()
     resolves[1](rawPayload)
     await secondFetch
     await new Promise(resolve => setTimeout(resolve, 0))

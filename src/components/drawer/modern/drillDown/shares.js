@@ -1,4 +1,4 @@
-import { lacksSharedUnit } from "@/components/drawer/drillDown/units"
+import { rowsShareUnit } from "@/components/drawer/drillDown/units"
 
 const isNumber = value => typeof value === "number" && Number.isFinite(value)
 
@@ -11,17 +11,17 @@ export const getShares = rows => {
   return contributions.map(value => (total ? (value / total) * 100 : 0))
 }
 
-export const siblingsMixUnits = (rows, chart) => rows.length > 1 && lacksSharedUnit(rows, chart)
+export const siblingsMixUnits = rows => rows.length > 1 && !rowsShareUnit(rows)
 
-const withShares = (rows, chart) => {
-  const mixedUnitSiblings = siblingsMixUnits(rows, chart)
+const withShares = rows => {
+  const mixedUnitSiblings = siblingsMixUnits(rows)
   const shares = mixedUnitSiblings ? rows.map(() => null) : getShares(rows)
 
   return rows.map((row, index) => ({
     ...row,
     share: shares[index],
     ...(mixedUnitSiblings && { mixedUnitSiblings }),
-    ...(row.children && { children: withShares(row.children, chart) }),
+    ...(row.children && { children: withShares(row.children) }),
   }))
 }
 

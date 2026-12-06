@@ -170,6 +170,46 @@ describe("DrillDown", () => {
         expect(cellText(group, column)).not.toBe("-")
       )
     })
+
+    const unitCells = item =>
+      ["min", "avg", "max"].map(
+        column =>
+          within(within(item).getByTestId(`netdata-table-cell-${column}`)).getByTestId(
+            "value-unit-cell"
+          ).textContent
+      )
+
+    it("shows a node's figures in that node's unit", async () => {
+      renderMixed(["MiB/s", "ms"], ["node"], {
+        grouped: ["dimension", "node"],
+        ids: ["value,n2", "value,n1"],
+      })
+      const [row] = await screen.findAllByTestId("netdata-table-row")
+
+      expect(cellText(row, "label")).toBe("Node 1")
+      expect(unitCells(row)).toEqual(["ms", "ms", "ms"])
+    })
+
+    it("shows the number with no unit, and explains why, rather than borrowing the chart's first unit", async () => {
+      renderMixed(["MiB/s", "ms"], ["instance"], {
+        grouped: ["dimension", "node"],
+        ids: ["value,n1", "value,n2"],
+      })
+      const [row] = await screen.findAllByTestId("netdata-table-row")
+
+      expect(unitCells(row)).toEqual(["", "", ""])
+      expect(within(row).queryByText(/unknown/)).not.toBeInTheDocument()
+
+      await act(async () =>
+        fireEvent.mouseEnter(
+          within(within(row).getByTestId("netdata-table-cell-avg")).getByTestId("value-unit-grid")
+        )
+      )
+
+      expect(
+        await screen.findByText("Unit unknown: this row matches series with different units.")
+      ).toBeInTheDocument()
+    })
   })
 
   it("keeps a 6,000-row expanded hierarchy inside a virtualized table viewport", async () => {

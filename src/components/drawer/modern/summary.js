@@ -72,10 +72,10 @@ export const getChanges = periods => {
 const firstSplit = rows =>
   rows.length === 1 && rows[0].children?.length ? firstSplit(rows[0].children) : rows
 
-export const contributorsMixUnits = (tree = [], chart) => siblingsMixUnits(firstSplit(tree), chart)
+export const contributorsMixUnits = (tree = []) => siblingsMixUnits(firstSplit(tree))
 
-export const getTopContributors = (tree = [], limit = 3, levels = [], chart) => {
-  if (contributorsMixUnits(tree, chart)) return []
+export const getTopContributors = (tree = [], limit = 3, levels = []) => {
+  if (contributorsMixUnits(tree)) return []
 
   const rows = firstSplit(tree).filter(row => isNumber(row.contribution))
   const shares = getShares(rows)

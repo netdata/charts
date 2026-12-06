@@ -1,6 +1,7 @@
 import { act, fireEvent, screen } from "@testing-library/react"
 import "@testing-library/jest-dom"
 import { makeTestChart, renderWithChart } from "@jest/testUtilities"
+import { transformWeightsData } from "@/components/drawer/drillDown/dataTransformer"
 import {
   labelColumn,
   contributionColumn,
@@ -30,6 +31,8 @@ const original = {
   label: "user",
   share: 33.3333,
   anomalyRate: 12.3456,
+  unit: "By",
+  unitDimensionId: "user",
   groupedBy: { dimension: "user" },
   timeframe: { min: 1, avg: 2048, max: 4096 },
 }
@@ -113,6 +116,65 @@ describe("drill down csv", () => {
     expect(exported(minColumn(chart), group)).toBe("-")
     expect(exported(avgColumn(chart), group)).toBe("2 KiB")
     expect(exported(maxColumn(chart), group)).toBe("-")
+  })
+
+  describe("a leaf on a chart split by node", () => {
+    const nodeChart = () => {
+      const units = ["MiB/s", "ms"]
+      const ids = ["value,node-a", "value,node-b"]
+      const { chart } = makeTestChart({
+        attributes: {
+          locale: "en-US",
+          units,
+          desiredUnits: units.map(() => "auto"),
+          viewDimensions: { grouped: ["dimension", "node"], ids, names: ids, units },
+          dimensionIds: ids,
+        },
+      })
+      chart.updateDimensions()
+      return chart
+    }
+
+    const leafOf = (chart, groupBy, id) =>
+      transformWeightsData(
+        {
+          result: [
+            {
+              id,
+              nm: id,
+              v: [
+                [1, 1, 1, 1, 1],
+                [1, 2, 3, 4, 100, 0],
+              ],
+            },
+          ],
+        },
+        groupBy,
+        chart
+      )[0]
+
+    it("writes the node's own unit", () => {
+      const chart = nodeChart()
+
+      expect(exported(avgColumn(chart), leafOf(chart, ["node"], "node-b"))).toBe("2 ms")
+    })
+
+    it("writes the unit the row carries without resolving it from the chart again", () => {
+      const chart = nodeChart()
+      const row = {
+        ...leafOf(chart, ["instance"], "sda"),
+        unit: "ms",
+        unitDimensionId: "value,node-b",
+      }
+
+      expect(exported(avgColumn(chart), row)).toBe("2 ms")
+    })
+
+    it("writes just the number when the leaf cannot be matched to a unit", () => {
+      const chart = nodeChart()
+
+      expect(exported(avgColumn(chart), leafOf(chart, ["instance"], "sda"))).toBe("2")
+    })
   })
 
   it("sorts the numbers by their value", async () => {

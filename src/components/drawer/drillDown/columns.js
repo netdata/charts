@@ -5,7 +5,8 @@ import { useChart } from "@/components/provider"
 import Tooltip from "@/components/tooltip"
 import Label from "@/components/filterToolbox/label"
 import ValueWithUnit, { ValueUnitHeader } from "@/components/line/dimensions/valueWithUnit"
-import { getSharedUnitDimensionId, lacksSharedUnit } from "./units"
+import { hasUnit } from "./units"
+import RowValue from "./rowValue"
 
 const valueColumnSize = 144
 const valueColumnMinSize = 120
@@ -19,8 +20,7 @@ const Unavailable = ({ explanation }) => (
   </Tooltip>
 )
 
-const isMixedUnitGroup = (row, chart) =>
-  row.original.isGroupNode && lacksSharedUnit([row.original], chart)
+const isMixedUnitGroup = row => row.original.isGroupNode && !hasUnit(row.original)
 
 const useMetricsByValue = chart =>
   useMemo(
@@ -100,11 +100,10 @@ export const labelColumn = (groupByOrder = []) => ({
 })
 
 const ContributionCell = ({ getValue, row }) => {
-  const chart = useChart()
   const value = getValue() || 0
   const percentage = Math.round((value + Number.EPSILON) * 100) / 100
 
-  if (isMixedUnitGroup(row, chart)) return <Unavailable explanation={mixedUnitGroupExplanation} />
+  if (isMixedUnitGroup(row)) return <Unavailable explanation={mixedUnitGroupExplanation} />
 
   return (
     <Flex flex column gap={1}>
@@ -160,19 +159,12 @@ export const anomalyRateColumn = () => ({
   sortingFn: "basic",
 })
 
-const StatCell = ({ getValue, row }) => {
-  const chart = useChart()
-
-  return isMixedUnitGroup(row, chart) ? (
+const StatCell = ({ getValue, row }) =>
+  isMixedUnitGroup(row) ? (
     <Unavailable explanation={mixedUnitGroupExplanation} />
   ) : (
-    <ValueWithUnit
-      value={getValue()}
-      dimensionId={getSharedUnitDimensionId(chart, [row.original]) ?? undefined}
-      color="textLite"
-    />
+    <RowValue value={getValue()} row={row.original} color="textLite" Hint={Tooltip} />
   )
-}
 
 export const minColumn = () => ({
   id: "min",

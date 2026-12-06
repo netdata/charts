@@ -1,5 +1,6 @@
 import { errorCodesToMessage } from "./api"
 import { getLiveFetchBefore } from "./api/helpers"
+import { getDataRequestKey } from "./api/dataRequest"
 import makeGetClosestRow from "./makeGetClosestRow"
 import getInitialFilterAttributes from "./filters/getInitialAttributes"
 import camelizePayload from "./camelizePayload"
@@ -23,64 +24,13 @@ export default chart => {
   let payload = initialPayload
   let nextPayload = null
   let currentFetchKey = null
+  let latestFetchId = 0
 
   chart.lastFetch = [null, null]
 
   chart.getPayload = () => payload
 
   makeGetClosestRow(chart)
-
-  const getFetchKey = () => {
-    const {
-      after,
-      before,
-      points,
-      selectedContexts,
-      context,
-      nodesScope,
-      contextScope,
-      labelsScope,
-      selectedInstances,
-      selectedDimensions,
-      selectedLabels,
-      aggregationMethod,
-      groupBy,
-      groupByLabel,
-      postGroupBy,
-      postGroupByLabel,
-      postAggregationMethod,
-      showPostAggregations,
-      agent,
-      host,
-      nulls2zero,
-    } = chart.getAttributes()
-    const selectedNodes = chart.getFilteredNodeIds()
-
-    return JSON.stringify({
-      after,
-      before,
-      points,
-      selectedContexts,
-      context,
-      nodesScope,
-      contextScope,
-      labelsScope,
-      selectedNodes,
-      selectedInstances,
-      selectedDimensions,
-      selectedLabels,
-      aggregationMethod,
-      groupBy,
-      groupByLabel,
-      postGroupBy,
-      postGroupByLabel,
-      postAggregationMethod,
-      showPostAggregations,
-      agent,
-      host,
-      nulls2zero,
-    })
-  }
 
   chart.cancelFetch = () => abortController && abortController.abort()
 
@@ -123,10 +73,14 @@ export default chart => {
     return Math.ceil(frozenWindowEnd / 1000) * 1000 !== requestAnchor
   }
 
-  chart.doneFetch = (nextRawPayload, { liveAnchor, requestAnchor = liveAnchor } = {}) => {
+  const isSuperseded = fetchId => fetchId !== undefined && fetchId !== latestFetchId
+
+  chart.doneFetch = (nextRawPayload, { liveAnchor, requestAnchor = liveAnchor, fetchId } = {}) => {
     chart.backoffMs = 0
 
     setTimeout(() => {
+      if (isSuperseded(fetchId)) return
+
       if (isFrozenAtAnotherAnchor(requestAnchor)) {
         chart.updateAttributes({
           loading: false,
@@ -173,6 +127,7 @@ export default chart => {
         ...restPayload,
         versions,
         error: null,
+        payloadRequestKey: chart.getAttribute("dataRequestKey"),
       })
 
       chart.updateDimensions()
@@ -279,18 +234,20 @@ export default chart => {
   chart.fetch = ({ processing = false } = {}) => {
     if (!chart) return
 
-    const fetchKey = getFetchKey()
+    const fetchKey = getDataRequestKey(chart)
 
     if (abortController && !abortController.signal.aborted && currentFetchKey === fetchKey) {
       return Promise.resolve()
     }
 
+    const fetchId = ++latestFetchId
     const fetchStartedAt = Date.now()
 
     chart.updateAttributes({
       processing,
       loading: true,
       fetchStartedAt,
+      dataRequestKey: fetchKey,
     })
     const frozenWindowEnd = getFrozenWindowEnd()
     const liveRequestBefore =
@@ -318,19 +275,20 @@ export default chart => {
     chart.cancelFetch()
     chart.trigger("startFetch")
 
+    const failFetch = error => {
+      if (!isSuperseded(fetchId)) chart.failFetch(error)
+    }
+
     if (!isNewerThanRetention())
-      return Promise.resolve().then(() => chart.failFetch({ message: "Exceeds data retention" }))
+      return Promise.resolve().then(() => failFetch({ message: "Exceeds data retention" }))
 
     currentFetchKey = fetchKey
     const controller = new AbortController()
     abortController = controller
 
     return chart.baseFetch({
-      doneFetch: data => chart.doneFetch(data, { liveAnchor, requestAnchor }),
-      failFetch: error => {
-        if (error?.name === "AbortError" && controller !== abortController) return
-        chart.failFetch(error)
-      },
+      doneFetch: data => chart.doneFetch(data, { liveAnchor, requestAnchor, fetchId }),
+      failFetch,
       signal: controller.signal,
       attrs:
         typeof fetchBefore === "number" && isFinite(fetchBefore)

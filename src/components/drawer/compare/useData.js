@@ -3,11 +3,9 @@ import {
   useChart,
   useAttributeValue,
   useDrawerAction,
-  useForceUpdate,
-  useImmediateListener,
   useVisibleDimensionIds,
 } from "@/components/provider"
-import { compareRequestAttributes, fetchComparisonData, getCompareRequestKey } from "./dataFetcher"
+import { fetchComparisonData } from "./dataFetcher"
 import { getComparedUnits, getSharedUnit } from "@/helpers/statistics"
 import { calculateStats, calculateComparisons, blankStats } from "./calculations"
 
@@ -30,15 +28,13 @@ export default () => {
   const visibleDimensionIds = useVisibleDimensionIds()
   const comparable = getSharedUnit(getComparedUnits(chart, visibleDimensionIds)) !== null
 
-  const forceUpdate = useForceUpdate()
-  useImmediateListener(
-    () => chart.onAttributesChange(compareRequestAttributes, forceUpdate),
-    [chart]
-  )
+  const requestKey = useAttributeValue("dataRequestKey")
 
-  const current = storedKey === getCompareRequestKey(chart)
+  const current = storedKey === requestKey
+  const requestFailed = !current && !!mainError && !mainLoading
   const rawPeriods = current ? storedPeriods : null
-  const loading = compareLoading || (!!storedPeriods?.length && !current && !error)
+  const loading =
+    !requestFailed && (compareLoading || (!!storedPeriods?.length && !current && !error))
 
   const { periods, dimensionId, mixedUnits } = useMemo(() => {
     if (!rawPeriods?.length) return { periods: [], dimensionId: undefined, mixedUnits: false }
@@ -101,5 +97,11 @@ export default () => {
     return unsubscribe
   }, [drawerAction, customPeriods, mainLoaded, mainLoading, mainError])
 
-  return { periods, dimensionId, mixedUnits, loading, error }
+  return {
+    periods,
+    dimensionId,
+    mixedUnits,
+    loading,
+    error: requestFailed ? mainError : error,
+  }
 }

@@ -9,12 +9,11 @@ import { ModernHeader } from "@/components/modern/table/columns"
 import Meter from "@/components/modern/table/meter"
 import { useChart, useAttributeValue } from "@/components/provider"
 import RowAction from "@/components/modern/rowAction"
-import ValueWithUnit from "@/components/line/dimensions/valueWithUnit"
 import { Explain, definitions } from "../explain"
-import { valueString } from "../../valueFormat"
 import { formatAnomalyRate, formatShare } from "../../format"
 import getRowTarget from "./rowTarget"
-import { getSharedUnitDimensionId } from "../../drillDown/units"
+import { rowValueString } from "../../drillDown/units"
+import RowValue from "../../drillDown/rowValue"
 
 const noLabels = []
 
@@ -221,9 +220,7 @@ const isGroup = item => Boolean(item.isGroupNode)
 
 const statColumn = (chart, id, label, key, explanation, { groupHasNone = false } = {}) => {
   const getStat = item => item.timeframe?.[key]
-  const getDimensionId = item =>
-    (isGroup(item) ? item.unitDimensionId : getSharedUnitDimensionId(chart, [item])) ?? undefined
-  const asString = item => valueString(chart, getStat(item), { dimensionId: getDimensionId(item) })
+  const asString = item => rowValueString(chart, getStat(item), item)
 
   return {
     id,
@@ -250,10 +247,11 @@ const statColumn = (chart, id, label, key, explanation, { groupHasNone = false }
       return unavailable ? (
         <Unavailable explanation={unavailable} />
       ) : (
-        <ValueWithUnit
+        <RowValue
           value={getStat(row.original)}
-          dimensionId={getDimensionId(row.original)}
+          row={row.original}
           color="textLite"
+          Hint={Explain}
         />
       )
     },

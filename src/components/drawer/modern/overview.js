@@ -11,6 +11,7 @@ import { formatReadout } from "@/components/modern/format"
 import { SmallNumeral } from "@/components/modern/numerals"
 import { DeltaPill } from "@/components/modern/table/columns"
 import Meter from "@/components/modern/table/meter"
+import TruncatedText from "@/components/tooltip/truncatedText"
 import useCompareData, { mixedUnitsNote } from "../compare/useData"
 import useDrillDownData from "../drillDown/useData"
 import useCorrelateData from "../correlate/useData"
@@ -93,9 +94,7 @@ const ChangeCell = ({ changes, dimensionId, mixedUnits, failed, loading }) => {
       )}
       {rest.map(change => (
         <Row key={change.id} justifyContent="between">
-          <TextSmall color="textDescription" truncate>
-            {`vs ${change.label.toLowerCase()}`}
-          </TextSmall>
+          <TruncatedText color="textDescription">{`vs ${change.label.toLowerCase()}`}</TruncatedText>
           <Explain content={explain(change)}>
             <DeltaPill>{formatChange(chart, change.percent)}</DeltaPill>
           </Explain>
@@ -176,7 +175,7 @@ const getEmptyContributorsNote = ({ error, mixedUnits }) =>
       ? "The breakdown did not load."
       : "Nothing to break this window down by."
 
-const ContributorsCell = ({ contributors, mixedUnits, loading, error }) => {
+export const ContributorsCell = ({ contributors, mixedUnits, loading, error }) => {
   const chart = useChart()
   const open = useOpen(actions.drillDown)
   const primary = getColor("primary")({ theme: useTheme() })
@@ -199,9 +198,7 @@ const ContributorsCell = ({ contributors, mixedUnits, loading, error }) => {
       )}
       {contributors.map(({ id, label, share }) => (
         <Row key={id} justifyContent="between">
-          <TextSmall color="text" truncate>
-            {label}
-          </TextSmall>
+          <TruncatedText color="text">{label}</TruncatedText>
           <Flex alignItems="center" gap={2} flex={false}>
             <Meter value={share} color={primary} />
             <Explain content={definitions.share}>
@@ -251,9 +248,7 @@ export const RelatedResults = () => {
       )}
       {related.map(({ context, label, percentChange }) => (
         <Row key={context} justifyContent="between">
-          <TextSmall color="text" truncate>
-            {label}
-          </TextSmall>
+          <TruncatedText color="text">{label}</TruncatedText>
           <Explain content={definitions.correlationChange}>
             <SmallNumeral color="textLite">{formatChange(chart, percentChange)}</SmallNumeral>
           </Explain>
@@ -315,7 +310,6 @@ const RelatedCell = () =>
   useAttributeValue("correlate.requested", false) ? <RelatedResults /> : <RelatedRequest />
 
 const Overview = () => {
-  const chart = useChart()
   const compare = useCompareData()
   const drillDown = useDrillDownData()
 
@@ -323,8 +317,7 @@ const Overview = () => {
   const contributors = getTopContributors(
     drillDown.hierarchicalData,
     undefined,
-    drillDown.groupedBy,
-    chart
+    drillDown.groupedBy
   )
   const tab = useAttributeValue("drawer.tab")
   const selection = useAttributeValue("overlays")?.highlight?.range
@@ -350,7 +343,7 @@ const Overview = () => {
         <PeakCell range={onSelection ? selection : null} scope={scope} />
         <ContributorsCell
           contributors={contributors}
-          mixedUnits={contributorsMixUnits(drillDown.hierarchicalData, chart)}
+          mixedUnits={contributorsMixUnits(drillDown.hierarchicalData)}
           loading={drillDown.loading}
           error={drillDown.error}
         />

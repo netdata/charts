@@ -1,49 +1,81 @@
-const leaves = row => (row.children?.length ? row.children.flatMap(leaves) : [row])
+import { getConversionAttributes } from "@/helpers/unitConversion/getConversionUnits"
+import { valueString } from "../valueFormat"
 
-const getSeries = ({ ids = [], units = [], contexts = [], grouped = [] }) => {
-  const dimensionIndex = grouped.indexOf("dimension")
+export const unknownUnitExplanation = "Unit unknown: this row matches series with different units."
 
-  return ids.map((id, index) => {
-    const parts = id.split(",")
+const unknown = { unit: null, unitDimensionId: null }
 
-    return {
-      id,
-      unit: units[index],
-      context: contexts[index],
-      dimension:
-        dimensionIndex !== -1 && parts.length === grouped.length ? parts[dimensionIndex] : null,
-    }
+const toUnit = (unit, unitDimensionId) => ({ unit, unitDimensionId })
+
+const getSharedUnit = entries => {
+  const [first] = entries
+  if (!first || first.unit == null) return unknown
+
+  return entries.every(entry => entry.unit === first.unit) ? first : unknown
+}
+
+const getSeriesFields = (id, index, grouped, contexts) => {
+  const parts = id.split(",")
+  const fields =
+    parts.length === grouped.length
+      ? Object.fromEntries(grouped.map((field, position) => [field, parts[position]]))
+      : {}
+
+  return contexts[index] === undefined ? fields : { ...fields, context: contexts[index] }
+}
+
+const toKey = (fields, keys) => JSON.stringify(keys.map(key => fields[key] ?? null))
+
+export const makeUnitResolver = (view, groupBy = []) => {
+  const { ids = [], units = [], contexts = [], grouped = [] } = view || {}
+  if (!ids.length) return () => unknown
+
+  if (units.every(unit => unit === units[0])) {
+    const shared = toUnit(units[0], ids[0])
+    return () => shared
+  }
+
+  const keys = [...grouped, "context"].filter(field => groupBy.includes(field))
+  if (!keys.length) return () => unknown
+
+  const seriesByKey = new Map()
+  const unmatchable = []
+
+  ids.forEach((id, index) => {
+    const fields = getSeriesFields(id, index, grouped, contexts)
+    const series = toUnit(units[index], id)
+
+    if (keys.some(key => fields[key] === undefined)) return unmatchable.push(series)
+
+    const key = toKey(fields, keys)
+    if (!seriesByKey.has(key)) seriesByKey.set(key, [])
+    seriesByKey.get(key).push(series)
   })
+
+  const unitByKey = new Map(
+    [...seriesByKey].map(([key, series]) => [key, getSharedUnit([...series, ...unmatchable])])
+  )
+
+  return (groupedBy = {}) => unitByKey.get(toKey(groupedBy, keys)) || unknown
 }
 
-const matchesRow =
-  ({ dimension, context }) =>
-  series =>
-    (dimension === undefined || series.dimension === dimension) &&
-    (context === undefined || series.context === context)
+export const getRowsUnit = rows =>
+  getSharedUnit(rows.map(row => toUnit(row.unit, row.unitDimensionId)))
 
-const getUnitSeries = (series, groupedBy = {}) => {
-  const { dimension, context } = groupedBy
-  if (dimension === undefined && context === undefined) return null
+export const hasUnit = row => row.unit != null
 
-  const matches = series.filter(matchesRow({ dimension, context }))
-  const units = new Set(matches.map(({ unit }) => unit))
+export const rowsShareUnit = rows => hasUnit(getRowsUnit(rows))
 
-  return units.size === 1 ? matches[0] : null
+const unknownUnitAttributes = (chart, value) =>
+  getConversionAttributes(chart, "", { min: value, max: value })
+
+export const formatUnknownUnitValue = (chart, value) =>
+  value == null
+    ? "-"
+    : chart.getConvertedValue(value, { unitAttributes: unknownUnitAttributes(chart, value) })
+
+export const rowValueString = (chart, value, row) => {
+  if (hasUnit(row)) return valueString(chart, value, { dimensionId: row.unitDimensionId })
+
+  return formatUnknownUnitValue(chart, value)
 }
-
-export const getSharedUnitDimensionId = (chart, rows) => {
-  const view = chart.getAttribute("viewDimensions") || {}
-  if (!view.ids?.length) return null
-  if (view.units?.every(unit => unit === view.units[0])) return view.ids[0]
-
-  const series = getSeries(view)
-
-  const unitSeries = rows.flatMap(leaves).map(row => getUnitSeries(series, row.groupedBy))
-  const [first] = unitSeries
-
-  return first && unitSeries.every(entry => entry?.unit === first.unit) ? first.id : null
-}
-
-export const lacksSharedUnit = (rows, chart) =>
-  !!chart && getSharedUnitDimensionId(chart, rows) === null

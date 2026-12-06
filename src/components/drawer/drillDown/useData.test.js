@@ -35,6 +35,36 @@ describe("drill down useData", () => {
     expect(result.current.hierarchicalData[0].timeframe.avg).toBe(-2.94)
   })
 
+  it("gives each row its unit, resolved again when the chart's series change", () => {
+    const view = units => ({
+      grouped: ["dimension"],
+      ids: ["writes", "reads"],
+      names: ["writes", "reads"],
+      units,
+    })
+    const { result, chart } = renderHookWithChart(() => useData(), {
+      attributes: { units: ["MiB/s", "ms"], viewDimensions: view(["MiB/s", "ms"]) },
+    })
+    act(() =>
+      chart.updateAttributes({
+        "drilldown.data": weights,
+        "drilldown.dataKey": getDrillDownRequest(chart).key,
+      })
+    )
+
+    expect(result.current.hierarchicalData[0]).toMatchObject({
+      unit: "MiB/s",
+      unitDimensionId: "writes",
+    })
+
+    act(() => chart.updateAttribute("viewDimensions", view(["ms", "MiB/s"])))
+
+    expect(result.current.hierarchicalData[0]).toMatchObject({
+      unit: "ms",
+      unitDimensionId: "writes",
+    })
+  })
+
   describe("requests", () => {
     const makeRequests = () => {
       const calls = []

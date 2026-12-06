@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event"
 import "@testing-library/jest-dom"
 import { renderWithChart, makeTestChart } from "@jest/testUtilities"
 import { makePayload, makeWave } from "../../../../fixtures/makeWavePayload"
-import { PeakCell, RelatedResults } from "./overview"
+import { ContributorsCell, PeakCell, RelatedResults } from "./overview"
 
 const payloadWith = rate =>
   makePayload({
@@ -147,5 +147,50 @@ describe("Overview changed the most", () => {
 
     const cell = screen.getByTestId("drawer-overview-related")
     await waitFor(() => expect(cell).toHaveTextContent("No metric changed noticeably"))
+  })
+
+  it("offers the full metric name when it is cut short", async () => {
+    renderRelated([weightRow("disk.io", 0, 10)])
+
+    const cell = screen.getByTestId("drawer-overview-related")
+    await waitFor(() => expect(cell).toHaveTextContent("disk.io"))
+    expect(cell.querySelector("[data-overflow-tooltip]")).toHaveAttribute(
+      "data-overflow-tooltip",
+      "disk.io"
+    )
+  })
+})
+
+const longInstance = "quantum_hero_page_view_service_instance_with_a_long_name"
+
+describe("Overview top contributors", () => {
+  const renderContributors = () => {
+    const { chart } = makeTestChart({ attributes: { designFlavour: "modern", locale: "en-US" } })
+    renderWithChart(
+      <ContributorsCell
+        contributors={[
+          { id: "a", label: longInstance, share: 74.38, level: "instance" },
+          { id: "b", label: "short", share: 25.62, level: "instance" },
+        ]}
+      />,
+      { chart }
+    )
+    return screen.getByTestId("drawer-overview-contributors")
+  }
+
+  it("offers the full name of a contributor when it is cut short", () => {
+    const cell = renderContributors()
+
+    const name = screen.getByText(longInstance)
+    expect(name).toHaveAttribute("data-overflow-tooltip", longInstance)
+    expect(cell).toHaveTextContent("Top contributors by instance")
+  })
+
+  it("shows each contributor's share next to its meter", () => {
+    const cell = renderContributors()
+
+    expect(cell.querySelectorAll("[role=meter]")).toHaveLength(2)
+    expect(cell).toHaveTextContent("74.38%")
+    expect(cell).toHaveTextContent("25.62%")
   })
 })

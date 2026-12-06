@@ -5,11 +5,10 @@ import { makeTestChart, renderWithChart } from "@jest/testUtilities"
 import { definitions } from "../explain"
 import Compare from "./index"
 import Overview from "../overview"
-import { getCompareRequestKey } from "../../compare/dataFetcher"
 
 const makeCompareChart = options => {
   const result = makeTestChart(options)
-  result.chart.updateAttribute("compareKey", getCompareRequestKey(result.chart))
+  result.chart.updateAttribute("compareKey", result.chart.getAttribute("dataRequestKey"))
   return result
 }
 

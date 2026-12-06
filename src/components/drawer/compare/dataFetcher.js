@@ -1,46 +1,8 @@
-import pick from "lodash/pick"
 import { getPointValue } from "@/sdk/makeChart/getPointValue"
 import { getPayloadDimensionIds } from "../payloadDimensionIds"
 
 const comparisonRequests = new WeakMap()
 const syntheticLabels = ["ANOMALY_RATE", "ANNOTATIONS"]
-
-const fetchKeyAttributes = [
-  "after",
-  "before",
-  "points",
-  "selectedContexts",
-  "context",
-  "nodesScope",
-  "contextScope",
-  "labelsScope",
-  "selectedInstances",
-  "selectedDimensions",
-  "selectedLabels",
-  "aggregationMethod",
-  "groupBy",
-  "groupByLabel",
-  "postGroupBy",
-  "postGroupByLabel",
-  "postAggregationMethod",
-  "showPostAggregations",
-  "agent",
-  "host",
-  "nulls2zero",
-]
-
-export const compareRequestAttributes = [
-  ...fetchKeyAttributes,
-  "selectedNodes",
-  "selectedNodeLabelsFilter",
-  "nodesById",
-]
-
-export const getCompareRequestKey = chart =>
-  JSON.stringify({
-    ...pick(chart.getAttributes(), fetchKeyAttributes),
-    selectedNodes: chart.getFilteredNodeIds(),
-  })
 
 export const getCurrentTimeRange = chart => {
   const [after, before] = chart.getDateWindow()
@@ -168,7 +130,7 @@ export const fetchComparisonData = chart => {
     sourcePayload,
     viewUpdateEvery,
     periodsKey: JSON.stringify(periods),
-    requestKey: getCompareRequestKey(chart),
+    requestKey: chart.getAttribute("payloadRequestKey"),
   }
   const activeRequest = comparisonRequests.get(chart)
 
