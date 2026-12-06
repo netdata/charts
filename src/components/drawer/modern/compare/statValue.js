@@ -1,6 +1,7 @@
 import { Flex, TextMicro } from "@netdata/netdata-ui"
 import { SmallNumeral } from "@/components/modern/numerals"
 import useStatReading from "../../compare/useStatReading"
+import TruncatedText from "@/components/tooltip/truncatedText"
 
 const StatValue = ({ value, valueKey, dimensionId, prominent, justifyContent }) => {
   const { convertedValue, displayUnit } = useStatReading(value, valueKey, { dimensionId })
@@ -22,14 +23,13 @@ const StatValue = ({ value, valueKey, dimensionId, prominent, justifyContent }) 
         {convertedValue}
       </SmallNumeral>
       {value != null && !!displayUnit && (
-        <TextMicro
+        <TruncatedText
+          Component={TextMicro}
           color="textDescription"
-          whiteSpace="nowrap"
-          truncate
           data-testid="comparison-stat-unit"
         >
           {displayUnit}
-        </TextMicro>
+        </TruncatedText>
       )}
     </Flex>
   )
