@@ -57,8 +57,7 @@ export const getLiveFetchBefore = ({
 }
 
 export const getChartPayload = (chart, attrs = {}) => {
-  const ui = chart.getUI()
-  const width = chart.getAttribute("containerWidth", ui.getChartWidth())
+  const width = chart.getAttribute("containerWidth", chart.getUI?.()?.getChartWidth())
 
   const {
     after,
@@ -139,4 +138,10 @@ export const getChartDataRequestAttributes = (chart, attrs = {}) => ({
 
 export const errorCodesToMessage = {
   ErrAllNodesFailed: "All agents failed to return data",
+}
+
+export const parseWeightsResponse = response => {
+  if (!response.ok) throw new Error(`Weights request failed with status ${response.status}`)
+
+  return response.json()
 }

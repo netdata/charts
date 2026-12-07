@@ -1,11 +1,11 @@
 import { Tooltip as BaseTooltip } from "@netdata/netdata-ui"
 import { useAttributeValue } from "@/components/provider"
 
-const Tooltip = ({ content, ...rest }) => (
+const Tooltip = ({ content, dropProps, ...rest }) => (
   <BaseTooltip
     content={content || ""}
     {...rest}
-    dropProps={{ "data-toolbox": rest["data-toolbox"] }}
+    dropProps={{ ...dropProps, "data-toolbox": rest["data-toolbox"] }}
     zIndex={100}
   />
 )

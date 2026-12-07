@@ -148,6 +148,10 @@ export default chartUI => {
     if (isHeatmap(chartUI.chart) && chartUI.chart.getAttribute("heatmapCellClick"))
       return clickCell(event, x, points)
     if (areAnnotationsDisabled(chartUI.chart)) return
+
+    if (chartUI.chart.getAttribute("designFlavour") === "modern")
+      chartUI.chart.updateAttribute("clickX", [x, null])
+
     if (lastTimestamp === x) return
 
     lastPoints = points

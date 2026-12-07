@@ -1,9 +1,17 @@
+import { waitFor } from "@testing-library/react"
+import { makeTestChart } from "@jest/testUtilities"
+import { makePayload, makeWave } from "../../fixtures/makeWavePayload"
 import {
   calculateStdDev,
   calculateMedian,
   calculatePercentile,
   calculateAdvancedStats,
   calculateAllStats,
+  calculateVolume,
+  hasVolume,
+  hasSharedVolume,
+  getComparedUnits,
+  getSharedUnit,
 } from "./statistics"
 
 describe("Statistics helpers", () => {
@@ -45,6 +53,63 @@ describe("Statistics helpers", () => {
     expect(result.median).toBe(5.5)
     expect(result.count).toBe(10)
     expect(result.volume).toBe(55)
+  })
+
+  it("integrates absolute rates over the seconds each point covers", () => {
+    expect(calculateVolume([-2, 3, 5], 5)).toBe(50)
+    expect(calculateAllStats([-2, 3, 5], 5).volume).toBe(50)
+  })
+
+  it("has a volume only for per-second units", () => {
+    expect(hasVolume("KiB/s")).toBe(true)
+    expect(hasVolume(["requests/s"])).toBe(true)
+    expect(hasVolume(["percentage"])).toBe(false)
+    expect(hasVolume(undefined)).toBe(false)
+  })
+
+  it("has a volume when any unit is per second, whatever the order", () => {
+    expect(hasVolume(["bytes/s", "percentage"])).toBe(true)
+    expect(hasVolume(["percentage", "bytes/s"])).toBe(true)
+    expect(hasVolume(["percentage", "percentage"])).toBe(false)
+  })
+
+  it("has a shared volume only when every unit is the same per-second unit", () => {
+    expect(hasSharedVolume(["bytes/s", "bytes/s"])).toBe(true)
+    expect(hasSharedVolume(["bytes/s", "percentage"])).toBe(false)
+    expect(hasSharedVolume(["percentage", "bytes/s"])).toBe(false)
+    expect(hasSharedVolume(["bytes/s", "packets/s"])).toBe(false)
+    expect(hasSharedVolume(["percentage"])).toBe(false)
+    expect(hasSharedVolume([])).toBe(false)
+  })
+
+  it("shares a unit only when every unit is the same", () => {
+    expect(getSharedUnit(["bytes/s", "bytes/s"])).toBe("bytes/s")
+    expect(getSharedUnit(["percentage"])).toBe("percentage")
+    expect(getSharedUnit(["bytes/s", "percentage"])).toBeNull()
+  })
+
+  it("compares the units of the visible dimensions", async () => {
+    const { chart } = makeTestChart()
+    chart.doneFetch(
+      makePayload({
+        context: "net.mixed",
+        title: "Mixed",
+        dimensions: [
+          { id: "traffic", unit: "bytes/s", values: makeWave({ center: 400, amplitude: 100 }) },
+          { id: "usage", unit: "percentage", values: makeWave({ center: 40, amplitude: 10 }) },
+        ],
+      })
+    )
+
+    await waitFor(() =>
+      expect(getComparedUnits(chart, ["usage", "traffic"])).toEqual(["%", "By/s"])
+    )
+  })
+
+  it("compares the chart units when no dimension is visible", () => {
+    const { chart } = makeTestChart({ attributes: { units: ["By/s"] } })
+
+    expect(getComparedUnits(chart, [])).toEqual(["By/s"])
   })
 
   it("handles empty arrays", () => {

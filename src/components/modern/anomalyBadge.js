@@ -50,7 +50,7 @@ const Summary = ({ chart, summary, canCorrelate }) => {
         {`Anomalous ${periods} ${periods === 1 ? "time" : "times"} in this window`}
       </TextSmall>
       <TextSmall>
-        {`Peak ${formatAnomalyRate(peak)}%${peakAt ? ` at ${chart.formatTime(peakAt)}` : ""}, ${formatDuration(
+        {`Peak ${formatAnomalyRate(chart, peak)}%${peakAt ? ` at ${chart.formatTime(peakAt)}` : ""}, ${formatDuration(
           anomalousRows * getStepSeconds(all)
         )} in total`}
       </TextSmall>
@@ -121,7 +121,7 @@ const AnomalyBadge = ({ uiName = "default" }) => {
           <Icon svg={anomalyBadgeIcon} size="10px" color={ink} />
           {wide && (
             <TextMicro color={ink} strong lineHeight="10px">
-              {`${formatAnomalyRate(summary.peak)}%`}
+              {`${formatAnomalyRate(chart, summary.peak)}%`}
             </TextMicro>
           )}
         </Badge>

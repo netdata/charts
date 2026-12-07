@@ -180,7 +180,7 @@ describe("Modern scope line sentence", () => {
     })
 
     expect(line()).toHaveTextContent(
-      /^Reads and writes per node \(2\): db primary, web-02 · each adds up 4 instances · per 5 s average$/
+      /^Reads and writes per node: db primary, web-02 · each adds up 4 instances · per 5 s average$/
     )
   })
 
@@ -230,14 +230,14 @@ describe("Modern scope line sentence", () => {
       await renderPerNode()
 
       expect(line()).toHaveTextContent(
-        /^Reads and writes per node \(24\): ip-10-200-0-1\.ec2\.internal, ip-10-200-1-1\.ec2\.internal and 22 more · per 5 s average$/
+        /^Reads and writes per node: ip-10-200-0-1\.ec2\.internal, ip-10-200-1-1\.ec2\.internal and 22 more · per 5 s average$/
       )
     })
 
     it("counts the nodes the filters leave out", async () => {
       await renderPerNode({ nodesTotal: 30 })
 
-      expect(line()).toHaveTextContent(/^Reads and writes per node \(24 of 30\): /)
+      expect(line()).toHaveTextContent(/^Reads and writes per node \(node: 24 of 30\): /)
     })
 
     it("offers the whole sentence with every node on hover", async () => {
@@ -247,7 +247,7 @@ describe("Modern scope line sentence", () => {
 
       expect(
         await screen.findByText(
-          `Reads and writes per node (24): ${nodeNames.join(", ")} · per 5 s average`
+          `Reads and writes per node: ${nodeNames.join(", ")} · per 5 s average`
         )
       ).toBeInTheDocument()
     })
@@ -292,7 +292,7 @@ describe("Modern scope line sentence", () => {
       })
 
       expect(line()).toHaveTextContent(
-        /^Reads and writes per device \(6\): sda, sdb and 4 more · per 5 s average$/
+        /^Reads and writes per device: sda, sdb and 4 more · per 5 s average$/
       )
     })
 
@@ -317,7 +317,7 @@ describe("Modern scope line sentence", () => {
       })
 
       expect(line()).toHaveTextContent(
-        /^Reads and writes per disk \(2\): sda@web-01, sdb@web-01 · per 5 s average$/
+        /^Reads and writes per disk: sda@web-01, sdb@web-01 · per 5 s average$/
       )
     })
   })
@@ -342,7 +342,7 @@ describe("Modern scope line sentence", () => {
       })
 
       expect(line()).toHaveTextContent(
-        /^Per node and device_type \(2 × 2\): web-01, web-02 · per 5 s average$/
+        /^Per node and device_type: web-01, web-02 · per 5 s average$/
       )
     })
 
@@ -364,7 +364,7 @@ describe("Modern scope line sentence", () => {
       })
 
       expect(line()).toHaveTextContent(
-        /^Per device and device_type \(4 × 2\): sda, sdb and 2 more · per 5 s average$/
+        /^Per device and device_type: sda, sdb and 2 more · per 5 s average$/
       )
     })
   })
@@ -389,7 +389,7 @@ describe("Modern scope line sentence", () => {
     })
 
     expect(line()).toHaveTextContent(
-      /^Reads and writes per device_type \(2\): physical, virtual · each adds up 2 instances · per 5 s average$/
+      /^Reads and writes per device_type: physical, virtual · each adds up 2 instances · per 5 s average$/
     )
   })
 

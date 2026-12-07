@@ -55,6 +55,23 @@ describe("getConversionUnits", () => {
       )
     })
 
+    it("keeps the base unit when every value is zero", () => {
+      chart.updateAttributes({ units: ["W"], desiredUnits: ["auto"] })
+
+      const result = getConversionAttributes(chart, "W", { min: 0, max: 0 })
+
+      expect(result.prefix).toBe("")
+      expect(chart.getConvertedValueWithUnit(0, { unitAttributes: result })).toBe("0 W")
+    })
+
+    it("keeps a prefixed source unit when every value is zero", () => {
+      chart.updateAttributes({ units: ["ms"], desiredUnits: ["auto"] })
+
+      const result = getConversionAttributes(chart, "ms", { min: 0, max: 0 })
+
+      expect(chart.getConvertedValueWithUnit(0, { unitAttributes: result })).toBe("0 ms")
+    })
+
     it("handles zero range", () => {
       const result = getConversionAttributes(chart, "By", { min: 100, max: 100 })
 

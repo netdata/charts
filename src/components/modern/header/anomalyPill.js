@@ -34,7 +34,7 @@ const AnomalyPill = () => {
   const { peak, periods } = summary
   if (!periods) return null
 
-  const rounded = formatAnomalyRate(peak)
+  const rounded = formatAnomalyRate(chart, peak)
 
   const activate = () => {
     chart.trigger("anomalyPillClick", summary)

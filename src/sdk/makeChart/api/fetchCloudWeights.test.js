@@ -196,4 +196,24 @@ describe("fetchCloudWeights", () => {
     expect(payload.scope).not.toHaveProperty("labels")
     expect(payload.scope).not.toHaveProperty("dimensions")
   })
+
+  it("rejects an unsuccessful response that carries a JSON body", async () => {
+    const originalFetch = global.fetch
+    global.fetch = () =>
+      Promise.resolve({
+        ok: false,
+        status: 503,
+        json: () => Promise.resolve({ result: [] }),
+      })
+
+    try {
+      await expect(fetchCloudWeights(chart)).rejects.toThrow("503")
+    } finally {
+      global.fetch = originalFetch
+    }
+  })
+
+  it("keeps a successful empty result", async () => {
+    await expect(fetchCloudWeights(chart)).resolves.toEqual({ result: [] })
+  })
 })

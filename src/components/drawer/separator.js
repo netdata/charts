@@ -1,7 +1,15 @@
 import { useRef } from "react"
 import styled from "styled-components"
-import { Flex, getColor } from "@netdata/netdata-ui"
-import { useChart, useAttributeValue } from "@/components/provider"
+import { Flex, focusRingAt, getColor } from "@netdata/netdata-ui"
+import { useChart, useAttributeValue, useIsModern } from "@/components/provider"
+
+const minDrawerHeight = 150
+const maxDrawerHeight = 600
+const minChartHeight = 200
+const smallStep = 16
+const largeStep = 80
+
+const clampDrawerHeight = height => Math.max(minDrawerHeight, Math.min(maxDrawerHeight, height))
 
 const ResizableBar = styled(Flex).attrs({ padding: [3, 0], height: 2 })`
   cursor: row-resize;
@@ -21,6 +29,8 @@ const ResizableBar = styled(Flex).attrs({ padding: [3, 0], height: 2 })`
     transition: height 0.2s ease;
   }
 
+  ${focusRingAt({ offset: -2 })}
+
   &:hover::before {
     height: 4px;
     background: ${({ theme }) => getColor("primary")({ theme })};
@@ -31,7 +41,31 @@ const Separator = () => {
   const chart = useChart()
   const expandedHeight = useAttributeValue("expandedHeight")
   const currentHeight = parseInt(chart.getAttribute("height") || "400")
+  const isModern = useIsModern()
   const startYRef = useRef(null)
+
+  const applyResize = (drawerHeight, chartHeight) => {
+    chart.updateAttribute("expandedHeight", drawerHeight)
+    chart.updateAttribute("height", Math.max(minChartHeight, chartHeight))
+    chart.trigger("resize")
+  }
+
+  const handleKeyDown = e => {
+    const step = e.shiftKey ? largeStep : smallStep
+    const drawerHeight = chart.getAttribute("expandedHeight")
+    const chartHeight = parseInt(chart.getAttribute("height") || "400")
+    const nextByKey = {
+      ArrowUp: drawerHeight + step,
+      ArrowDown: drawerHeight - step,
+      Home: minDrawerHeight,
+      End: maxDrawerHeight,
+    }
+    if (!(e.key in nextByKey)) return
+
+    e.preventDefault()
+    const next = clampDrawerHeight(nextByKey[e.key])
+    applyResize(next, chartHeight - (next - drawerHeight))
+  }
 
   const handleMouseDown = e => {
     e.preventDefault()
@@ -40,19 +74,7 @@ const Separator = () => {
     const handleMouseMove = e => {
       const delta = e.clientY - startYRef.current
 
-      const minDrawerHeight = 150
-      const maxDrawerHeight = 600
-      const minChartHeight = 200
-
-      const newDrawerHeight = Math.max(
-        minDrawerHeight,
-        Math.min(maxDrawerHeight, expandedHeight - delta)
-      )
-      const newChartHeight = Math.max(minChartHeight, currentHeight + delta)
-
-      chart.updateAttribute("expandedHeight", newDrawerHeight)
-      chart.updateAttribute("height", newChartHeight)
-      chart.trigger("resize")
+      applyResize(clampDrawerHeight(expandedHeight - delta), currentHeight + delta)
     }
 
     const handleMouseUp = () => {
@@ -67,7 +89,21 @@ const Separator = () => {
     document.body.style.cursor = "row-resize"
   }
 
-  return <ResizableBar onMouseDown={handleMouseDown} />
+  if (!isModern) return <ResizableBar onMouseDown={handleMouseDown} />
+
+  return (
+    <ResizableBar
+      onMouseDown={handleMouseDown}
+      onKeyDown={handleKeyDown}
+      tabIndex={0}
+      role="separator"
+      aria-orientation="horizontal"
+      aria-label="Resize details panel"
+      aria-valuenow={expandedHeight}
+      aria-valuemin={minDrawerHeight}
+      aria-valuemax={maxDrawerHeight}
+    />
+  )
 }
 
 export default Separator

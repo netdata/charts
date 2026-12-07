@@ -88,6 +88,8 @@ const scalable = (chart, units, min, max, desiredUnits, maxDecimals) => {
     return makeScalableCandidate(desiredUnits, scaleByKey, prefixScale, base)
 
   const delta = getRangeDelta(min, max) * prefixScale
+  if (delta === 0) return ["original"]
+
   const scale = [...scaleKeys].reverse().find(scale => delta >= selfOrExponent(scale, scaleByKey))
   const scaleIndex = Math.max(scaleKeys.indexOf(scale), 0)
   const candidateKeys = scaleKeys.slice(0, scaleIndex + 1).reverse()
@@ -112,6 +114,8 @@ const conversable = (chart, units, min, max, desiredUnits, maxDecimals) => {
   }
 
   const delta = getRangeDelta(min, max)
+  if (delta === 0) return ["original"]
+
   const scaleKeys = conversableKeys[units] || Object.keys(scales)
   const scaleIndex = scaleKeys.findIndex(scale => (scales[scale] || 1).check(chart, delta))
 

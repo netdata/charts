@@ -2,11 +2,25 @@ import { useMemo } from "react"
 import { Flex, ProgressBar, TextSmall } from "@netdata/netdata-ui"
 import Color from "@/components/line/dimensions/color"
 import { useChart } from "@/components/provider"
+import Tooltip from "@/components/tooltip"
 import Label from "@/components/filterToolbox/label"
 import ValueWithUnit, { ValueUnitHeader } from "@/components/line/dimensions/valueWithUnit"
+import { hasUnit } from "./units"
+import RowValue from "./rowValue"
 
 const valueColumnSize = 144
 const valueColumnMinSize = 120
+
+const mixedUnitGroupExplanation =
+  "Not available for a group: its members have different units, so their values can't be combined."
+
+const Unavailable = ({ explanation }) => (
+  <Tooltip content={explanation}>
+    <TextSmall color="textLite">-</TextSmall>
+  </Tooltip>
+)
+
+const isMixedUnitGroup = row => row.original.isGroupNode && !hasUnit(row.original)
 
 const useMetricsByValue = chart =>
   useMemo(
@@ -85,6 +99,24 @@ export const labelColumn = (groupByOrder = []) => ({
   },
 })
 
+const ContributionCell = ({ getValue, row }) => {
+  const value = getValue() || 0
+  const percentage = Math.round((value + Number.EPSILON) * 100) / 100
+
+  if (isMixedUnitGroup(row)) return <Unavailable explanation={mixedUnitGroupExplanation} />
+
+  return (
+    <Flex flex column gap={1}>
+      <ValueWithUnit value={percentage} valueKey="percent" unit="%" color="primary" />
+      <ProgressBar
+        background="progressBg"
+        color="primary"
+        width={`${Math.min(percentage, 100)}%`}
+      />
+    </Flex>
+  )
+}
+
 export const contributionColumn = () => ({
   id: "contribution",
   header: <ValueUnitHeader label="Volume" />,
@@ -95,21 +127,7 @@ export const contributionColumn = () => ({
   minSize: valueColumnMinSize,
   maxSize: 300,
   fullWidth: true,
-  cell: ({ getValue }) => {
-    const value = getValue() || 0
-    const percentage = Math.round((value + Number.EPSILON) * 100) / 100
-
-    return (
-      <Flex flex column gap={1}>
-        <ValueWithUnit value={percentage} valueKey="percent" unit="%" color="primary" />
-        <ProgressBar
-          background="progressBg"
-          color="primary"
-          width={`${Math.min(percentage, 100)}%`}
-        />
-      </Flex>
-    )
-  },
+  cell: ContributionCell,
   sortingFn: "basic",
 })
 
@@ -141,6 +159,13 @@ export const anomalyRateColumn = () => ({
   sortingFn: "basic",
 })
 
+const StatCell = ({ getValue, row }) =>
+  isMixedUnitGroup(row) ? (
+    <Unavailable explanation={mixedUnitGroupExplanation} />
+  ) : (
+    <RowValue value={getValue()} row={row.original} color="textLite" Hint={Tooltip} />
+  )
+
 export const minColumn = () => ({
   id: "min",
   header: <ValueUnitHeader label="Min" />,
@@ -151,13 +176,7 @@ export const minColumn = () => ({
   minSize: valueColumnMinSize,
   maxSize: 300,
   fullWidth: true,
-  cell: ({ getValue, row }) => (
-    <ValueWithUnit
-      value={getValue()}
-      dimensionId={row.original.groupedBy?.dimension}
-      color="textLite"
-    />
-  ),
+  cell: StatCell,
   sortingFn: "basic",
 })
 
@@ -171,13 +190,7 @@ export const avgColumn = () => ({
   minSize: valueColumnMinSize,
   maxSize: 300,
   fullWidth: true,
-  cell: ({ getValue, row }) => (
-    <ValueWithUnit
-      value={getValue()}
-      dimensionId={row.original.groupedBy?.dimension}
-      color="textLite"
-    />
-  ),
+  cell: StatCell,
   sortingFn: "basic",
 })
 
@@ -191,12 +204,6 @@ export const maxColumn = () => ({
   minSize: valueColumnMinSize,
   maxSize: 300,
   fullWidth: true,
-  cell: ({ getValue, row }) => (
-    <ValueWithUnit
-      value={getValue()}
-      dimensionId={row.original.groupedBy?.dimension}
-      color="textLite"
-    />
-  ),
+  cell: StatCell,
   sortingFn: "basic",
 })

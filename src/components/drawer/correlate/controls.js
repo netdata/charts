@@ -1,6 +1,13 @@
 import { Flex, TextSmall, Select, InputRange } from "@netdata/netdata-ui"
 import Tooltip from "@/components/tooltip"
 import { useChart, useAttributeValue } from "@/components/provider"
+import {
+  formatScore,
+  minimumCorrelationRange,
+  minimumCorrelationToWeight,
+  weightToMinimumCorrelation,
+} from "@/components/drawer/modern/correlate/format"
+import { thresholdHelp } from "@/components/drawer/modern/correlate/controls"
 
 const methodOptions = [
   { label: "Volume", value: "volume" },
@@ -26,6 +33,7 @@ const Controls = () => {
   const aggregation = useAttributeValue("correlate.aggregation", "average")
   const dataType = useAttributeValue("correlate.dataType", "")
   const threshold = useAttributeValue("correlate.threshold", 0.01)
+  const minimum = `${formatScore(chart, threshold)}%`
 
   const selectedMethod = methodOptions.find(opt => opt.value === method)
   const selectedAggregation = aggregationOptions.find(opt => opt.value === aggregation)
@@ -35,9 +43,7 @@ const Controls = () => {
     <Flex column gap={2}>
       <Flex gap={2} alignItems="center">
         <Tooltip content="Algorithm used to calculate correlation strength.\nVolume: Percentage change between periods\nKS2: Statistical distribution comparison">
-          <TextSmall>
-            Method:
-          </TextSmall>
+          <TextSmall>Method:</TextSmall>
         </Tooltip>
         <Select
           selectionStyle="quiet"
@@ -47,9 +53,7 @@ const Controls = () => {
         />
 
         <Tooltip content="How to aggregate data points within the time period.\nAffects how metrics are summarized before correlation calculation.">
-          <TextSmall>
-            Aggregation:
-          </TextSmall>
+          <TextSmall>Aggregation:</TextSmall>
         </Tooltip>
         <Select
           selectionStyle="quiet"
@@ -59,9 +63,7 @@ const Controls = () => {
         />
 
         <Tooltip content="Type of data to correlate.\nMetrics: Actual metric values\nAnomaly Rate: Anomaly detection patterns">
-          <TextSmall>
-            Data:
-          </TextSmall>
+          <TextSmall>Data:</TextSmall>
         </Tooltip>
         <Select
           selectionStyle="quiet"
@@ -72,26 +74,27 @@ const Controls = () => {
       </Flex>
 
       <Flex gap={2} alignItems="center">
-        <Tooltip content="Filter to show only metrics with correlation weight below this threshold.\nLower threshold = show only strongest correlations.\n1% shows only metrics with <1% weight (very strong correlations).">
-          <TextSmall>
-            Show top:
-          </TextSmall>
+        <Tooltip content={thresholdHelp}>
+          <TextSmall>Minimum Correlation:</TextSmall>
         </Tooltip>
         <Flex flex={1}>
-          <Tooltip content={`Currently showing metrics with correlation weight < ${(threshold * 100).toFixed(0)}%`}>
+          <Tooltip content={`Metrics with a Correlation above ${minimum}`}>
             <InputRange
-              min={0.01}
-              max={1}
-              step={0.01}
-              value={threshold}
-              onChange={e => chart.updateAttribute("correlate.threshold", parseFloat(e.target.value))}
+              aria-label="Minimum Correlation"
+              aria-valuetext={minimum}
+              {...minimumCorrelationRange}
+              value={weightToMinimumCorrelation(threshold)}
+              onChange={e =>
+                chart.updateAttribute(
+                  "correlate.threshold",
+                  minimumCorrelationToWeight(parseFloat(e.target.value))
+                )
+              }
             />
           </Tooltip>
         </Flex>
-        <Tooltip content={`Showing metrics with correlation weight < ${(threshold * 100).toFixed(0)}%`}>
-          <TextSmall>
-            {(threshold * 100).toFixed(0)}%
-          </TextSmall>
+        <Tooltip content={`Metrics with a Correlation above ${minimum}`}>
+          <TextSmall>{minimum}</TextSmall>
         </Tooltip>
       </Flex>
     </Flex>

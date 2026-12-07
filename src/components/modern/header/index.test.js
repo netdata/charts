@@ -1441,6 +1441,14 @@ describe("Modern anomaly pill", () => {
     expect(screen.getByTestId("chartAnomalyPill")).toHaveTextContent("Anomalous, peak 0.5%")
   })
 
+  it("formats the peak with the chart locale", async () => {
+    await renderWithPayload(anomalyPayload(index => (index === 40 ? 0.5 : 0)), {
+      locale: "de-DE",
+    })
+
+    expect(screen.getByTestId("chartAnomalyPill")).toHaveTextContent("Anomalous, peak 0,5%")
+  })
+
   it("stays a plain label while anomalyPillClick is off", async () => {
     await renderWithPayload(anomalyPayload(index => (index === 40 ? 42 : 0)))
 

@@ -1,15 +1,8 @@
-import { buildDataRequest } from "../../dataQuery/request"
 import { fetchDataRequest } from "../../dataQuery/transport"
-import { getChartDataRequestAttributes } from "./helpers"
+import { getChartDataRequest } from "./dataRequest"
 
-export default (chart, { attrs, ...options } = {}) => {
-  const request = buildDataRequest({
-    ...getChartDataRequestAttributes(chart, attrs),
-    agent: true,
-  })
-
-  return fetchDataRequest(request, options, {
+export default (chart, { attrs, ...options } = {}) =>
+  fetchDataRequest(getChartDataRequest(chart, attrs, true), options, {
     rejectHttpErrors: false,
     wrapJsonErrors: false,
   })
-}

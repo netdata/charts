@@ -1,7 +1,8 @@
-import { useCallback, useLayoutEffect, useMemo, useRef } from "react"
+import { useCallback, useMemo, useRef } from "react"
 import { Button, Flex, Table } from "@netdata/netdata-ui"
-import { useAttribute } from "@/components/provider"
+import { useAttribute, useChart } from "@/components/provider"
 import { matchesSearch, normalizeSearch } from "@/components/drawer/search"
+import useSearchFocus from "@/components/drawer/useSearchFocus"
 import { nameColumn, correlationColumn, changeColumn, sparklineColumn } from "./columns"
 
 const noop = () => {}
@@ -11,16 +12,16 @@ const getRowId = row => row.rowId
 const getRowCanExpand = row => row.original.kind === "context"
 
 const CorrelationTable = ({ data }) => {
+  const chart = useChart()
   const tableRef = useRef(null)
-  const containerRef = useRef(null)
-  const restoreSearchFocusRef = useRef(false)
   const [expanded = {}, setExpanded] = useAttribute("correlate.expanded")
   const [search = "", setSearch] = useAttribute("correlate.search")
   const columns = useMemo(
-    () => [nameColumn(), correlationColumn(), changeColumn(), sparklineColumn()],
-    []
+    () => [nameColumn(), correlationColumn(chart), changeColumn(chart), sparklineColumn()],
+    [chart]
   )
   const searching = Boolean(normalizeSearch(search))
+  const { containerRef, preserveSearchFocus } = useSearchFocus(searching)
   const searchableData = useMemo(
     () =>
       data.flatMap(context => [
@@ -52,8 +53,7 @@ const CorrelationTable = ({ data }) => {
     () =>
       displayData.reduce(
         (count, row) =>
-          count +
-          (row.kind === "dimension" ? 1 : row.children?.length || row.count || 0),
+          count + (row.kind === "dimension" ? 1 : row.children?.length || row.count || 0),
         0
       ),
     [displayData]
@@ -65,41 +65,21 @@ const CorrelationTable = ({ data }) => {
   const allExpanded =
     searching || expanded === true || data.every(context => Boolean(expanded?.[context.rowId]))
   const getItemKey = useCallback(
-    index =>
-      tableRef.current?.getRowModel().rows[index]?.id || displayData[index]?.rowId || index,
+    index => tableRef.current?.getRowModel().rows[index]?.id || displayData[index]?.rowId || index,
     [displayData]
   )
   const virtualizeOptions = useMemo(() => ({ overscan: 1, getItemKey }), [getItemKey])
 
   const onSearch = useCallback(
     query => {
-      restoreSearchFocusRef.current =
-        containerRef.current?.querySelector('[data-testid="table-global-search-filter"]') ===
-        document.activeElement
+      preserveSearchFocus()
       setSearch(query)
     },
-    [setSearch]
+    [preserveSearchFocus, setSearch]
   )
 
-  useLayoutEffect(() => {
-    if (!restoreSearchFocusRef.current) return
-
-    const input = containerRef.current?.querySelector(
-      '[data-testid="table-global-search-filter"]'
-    )
-    input?.focus()
-    input?.setSelectionRange(input.value.length, input.value.length)
-    restoreSearchFocusRef.current = false
-  }, [searching])
-
   return (
-    <Flex
-      flex
-      column
-      height={{ min: "0px", base: "100%" }}
-      overflow="hidden"
-      ref={containerRef}
-    >
+    <Flex flex column height={{ min: "0px", base: "100%" }} overflow="hidden" ref={containerRef}>
       <Table
         surface="cardBackground"
         key={searching ? "search" : "browse"}

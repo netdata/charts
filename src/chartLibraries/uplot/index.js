@@ -1485,6 +1485,7 @@ export default (sdk, chart) => {
       chartUI.trigger("click", event, xMs, [])
       if (areAnnotationsDisabled(chart)) return
 
+      if (isModern()) chart.updateAttribute("clickX", [xMs, null])
       annotate(offsetX, xMs)
 
       emitNav("highlightClick", xMs, dimensionId)

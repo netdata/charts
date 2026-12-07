@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useRef } from "react"
-import { useChart, useAttributeValue } from "@/components/provider"
+import {
+  useChart,
+  useAttributeValue,
+  useForceUpdate,
+  useImmediateListener,
+} from "@/components/provider"
 import { fetchChartWeights } from "@/sdk/makeChart/api"
+import { getWeightsRequestKey, weightsRequestAttributes } from "@/sdk/makeChart/api/weightsRequest"
+import useScope from "../modern/useScope"
 import { transformCorrelationData, groupByContext } from "./dataTransformer"
 
 export const getCorrelationQueryAttributes = ({
@@ -26,64 +33,69 @@ export const getCorrelationQueryAttributes = ({
   dimensionsScope: [],
 })
 
+const getTimeRange = (selection, onSelection, dateWindow) => {
+  if (onSelection) {
+    const [highlightAfter, highlightBefore] = selection
+    return { highlightAfter, highlightBefore }
+  }
+
+  const [start, end] = dateWindow
+  return { highlightAfter: Math.floor(start / 1000), highlightBefore: Math.ceil(end / 1000) }
+}
+
+export const correlationPoints = 500
+
+export const getCorrelationRequest = (
+  chart,
+  { selection, onSelection, dateWindow = chart.getDateWindow() } = {}
+) => {
+  const method = chart.getAttribute("correlate.method", "volume")
+  const attrs = {
+    ...getCorrelationQueryAttributes({
+      timeRange: getTimeRange(selection, onSelection, dateWindow),
+      method,
+      aggregation: chart.getAttribute("correlate.aggregation", "average"),
+      dataType: chart.getAttribute("correlate.dataType", ""),
+      nodesScope: chart.getFilteredAvailableNodeIds(),
+    }),
+    liveRequestBefore: Math.ceil(dateWindow[1] / 1000),
+    ...(method !== "ks2" && { points: correlationPoints }),
+  }
+  const { highlightAfter, highlightBefore } = getTimeRange(selection, onSelection, dateWindow)
+  return {
+    attrs,
+    window: [highlightAfter, highlightBefore],
+    key: getWeightsRequestKey(chart, attrs),
+  }
+}
+
 const useData = () => {
   const chart = useChart()
   const abortControllerRef = useRef(null)
-  const tab = useAttributeValue("drawer.tab", "window")
+  const { selection, onSelection } = useScope()
   const after = useAttributeValue("after")
   const before = useAttributeValue("before")
-  const overlays = useAttributeValue("overlays")
   const loading = useAttributeValue("correlate.loading", false)
   const error = useAttributeValue("correlate.error")
   const data = useAttributeValue("correlate.data")
+  const dataKey = useAttributeValue("correlate.dataKey")
   const method = useAttributeValue("correlate.method", "volume")
   const aggregation = useAttributeValue("correlate.aggregation", "average")
   const dataType = useAttributeValue("correlate.dataType", "")
   const threshold = useAttributeValue("correlate.threshold", 0.01)
   const nodesById = useAttributeValue("nodesById")
+  const contextScope = useAttributeValue("contextScope", [])
 
-  const getTimeRange = () => {
-    if (tab === "selectedArea" && overlays?.highlight?.range) {
-      const [highlightAfter, highlightBefore] = overlays.highlight.range
-      return {
-        highlightAfter,
-        highlightBefore,
-      }
-    }
-
-    if (after < 0) {
-      const { renderedAt, fetchStartedAt } = chart.getAttributes()
-      const now = Math.ceil((renderedAt || fetchStartedAt || Date.now()) / 1000)
-      return {
-        highlightAfter: now + after,
-        highlightBefore: now + before,
-      }
-    }
-
-    return {
-      highlightAfter: after,
-      highlightBefore: before,
-    }
-  }
-
-  const fetchWeights = async signal => {
-    const timeRange = getTimeRange()
-    const nodesScope = chart.getFilteredAvailableNodeIds()
-
+  const fetchWeights = async (signal, { attrs, key, window }) => {
     try {
-      const response = await fetchChartWeights(chart, {
-        attrs: getCorrelationQueryAttributes({
-          timeRange,
-          method,
-          aggregation,
-          dataType,
-          nodesScope,
-        }),
-        signal,
-      })
+      const response = await fetchChartWeights(chart, { attrs, signal })
 
       if (!signal.aborted) {
-        chart.updateAttribute("correlate.data", response)
+        chart.updateAttributes({
+          "correlate.data": response,
+          "correlate.dataKey": key,
+          "correlate.window": window,
+        })
         chart.updateAttribute("correlate.loading", false)
       }
     } catch (err) {
@@ -94,44 +106,56 @@ const useData = () => {
     }
   }
 
-  const transformedData = useMemo(() => {
-    if (!data) return []
+  const scanDeps = [
+    onSelection,
+    method,
+    aggregation,
+    dataType,
+    after,
+    before,
+    ...(onSelection ? selection : [null, null]),
+  ]
 
-    const scopeContexts = chart.getAttribute("contextScope", [])
-    const correlationData = transformCorrelationData(data, threshold, scopeContexts, chart)
+  const forceUpdate = useForceUpdate()
+  useImmediateListener(
+    () => chart.onAttributesChange(weightsRequestAttributes, forceUpdate),
+    [chart]
+  )
+
+  const dateWindow = useMemo(() => chart.getDateWindow(), scanDeps)
+  const request = getCorrelationRequest(chart, { selection, onSelection, dateWindow })
+
+  const activeData = dataKey === request.key ? data : null
+
+  const transformedData = useMemo(() => {
+    if (!activeData) return []
+
+    const correlationData = transformCorrelationData(activeData, threshold, contextScope, chart)
     return groupByContext(correlationData)
-  }, [data, threshold, chart, nodesById])
+  }, [activeData, threshold, chart, nodesById, contextScope])
 
   useEffect(() => {
-    const shouldFetch = tab === "window" || (tab === "selectedArea" && overlays?.highlight?.range)
-    if (!shouldFetch) return
+    const { attrs, key } = request
 
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort()
+    chart.updateAttribute("correlate.requested", true)
+    chart.updateAttribute("correlate.error", null)
+
+    if (chart.getAttribute("correlate.data") && chart.getAttribute("correlate.dataKey") === key) {
+      chart.updateAttribute("correlate.loading", false)
+      return
     }
 
     abortControllerRef.current = new AbortController()
     const signal = abortControllerRef.current.signal
 
     chart.updateAttribute("correlate.loading", true)
-    chart.updateAttribute("correlate.error", null)
 
-    fetchWeights(signal)
+    fetchWeights(signal, { attrs, key, window: request.window })
 
     return () => {
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort()
-      }
+      abortControllerRef.current.abort()
     }
-  }, [
-    tab,
-    method,
-    aggregation,
-    dataType,
-    after,
-    before,
-    ...(tab === "selectedArea" ? overlays?.highlight?.range || [null, null] : [null, null]),
-  ])
+  }, [request.key])
 
   return { loading, error, data: transformedData }
 }

@@ -18,9 +18,9 @@ const anomalyPayload = rate =>
     ],
   })
 
-const renderBadge = async rate => {
+const renderBadge = async (rate, attributes = {}) => {
   const { chart } = makeTestChart({
-    attributes: { designFlavour: "modern", chartLibrary: "uplot" },
+    attributes: { designFlavour: "modern", chartLibrary: "uplot", locale: "en-US", ...attributes },
   })
   chart.doneFetch(anomalyPayload(rate))
   await act(() => new Promise(resolve => setTimeout(resolve, 0)))
@@ -30,6 +30,12 @@ const renderBadge = async rate => {
 }
 
 describe("Modern anomaly badge", () => {
+  it("formats the peak with the chart locale", async () => {
+    await renderBadge(index => (index === 40 ? 0.5 : 0), { locale: "de-DE" })
+
+    expect(screen.getByTestId("modernAnomalyBadge")).toHaveTextContent("0,5%")
+  })
+
   it("stays away when the window is calm", async () => {
     await renderBadge(() => 0)
 

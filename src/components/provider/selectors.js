@@ -678,6 +678,13 @@ export const useIsMinimal = () => useAttributeValue("designFlavour") === "minima
 
 export const useIsModern = () => useAttributeValue("designFlavour") === "modern"
 
+export const useDrawerAction = () => {
+  const action = useAttributeValue("drawer.action", "overview")
+  const isModern = useIsModern()
+
+  return !isModern && action === "overview" ? "compare" : action
+}
+
 export const useChartUI = (uiName = "default") => {
   const chart = useChart()
   useAttributeValue("chartLibrary")

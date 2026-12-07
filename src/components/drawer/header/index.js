@@ -1,6 +1,6 @@
 import { Flex, Button, IconButton } from "@netdata/netdata-ui"
 import Tooltip from "@/components/tooltip"
-import { useChart, useAttributeValue } from "@/components/provider"
+import { useChart, useAttributeValue, useDrawerAction } from "@/components/provider"
 import { actions, tabs } from "../constants"
 
 const supportsAdvancedStats = {
@@ -15,7 +15,13 @@ const SelectedAreaButton = ({ chart, selected }) => {
   const range = highlight?.range
 
   return (
-    <Tooltip content={range ? "Selected Area - Analyze data for the highlighted time range" : "Select an area on the chart to enable this option"}>
+    <Tooltip
+      content={
+        range
+          ? "Selected Area - Analyze data for the highlighted time range"
+          : "Select an area on the chart to enable this option"
+      }
+    >
       <Button
         neutral={!selected}
         label="Selected area"
@@ -28,7 +34,7 @@ const SelectedAreaButton = ({ chart, selected }) => {
 
 const Header = rest => {
   const chart = useChart()
-  const action = useAttributeValue("drawer.action", "compare")
+  const action = useDrawerAction()
   const tab = useAttributeValue("drawer.tab", "window")
   const showAdvancedStats = useAttributeValue("drawer.showAdvancedStats", false)
 

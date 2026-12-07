@@ -1,16 +1,11 @@
 import { useState } from "react"
-import {
-  Flex,
-  TextSmall,
-  TextMicro,
-  Button,
-  IconButton,
-  getSizeBy,
-} from "@netdata/netdata-ui"
+import { Flex, TextSmall, TextMicro, Button, IconButton, getSizeBy } from "@netdata/netdata-ui"
 import styled from "styled-components"
 import Tooltip from "@/components/tooltip"
-import useData from "./useData"
-import { useChart, useAttributeValue } from "@/components/provider"
+import useData, { mixedUnitsNote } from "./useData"
+import { formatRange } from "../format"
+import { hasSharedVolume, getComparedUnits } from "@/helpers/statistics"
+import { useChart, useAttributeValue, useVisibleDimensionIds } from "@/components/provider"
 import ChangeIndicator from "./changeIndicator"
 import CustomPeriodForm from "./customPeriodForm"
 import StatValue from "./statValue"
@@ -21,19 +16,22 @@ const GridContainer = styled(Flex)`
   grid-template-columns: repeat(auto-fill, minmax(${getSizeBy(32.5)}, 1fr));
 `
 
-const formatDateRange = (chart, after, before) => {
-  const afterDate = new Date(after * 1000)
-  const beforeDate = new Date(before * 1000)
-  return `${chart.formatDate(afterDate)} ${chart.formatTime(afterDate)} → ${chart.formatDate(beforeDate)} ${chart.formatTime(beforeDate)}`
-}
-
-const StatRow = ({ label, value, change, valueKey = "value", tab, tooltip, prominent }) => {
+const StatRow = ({
+  label,
+  value,
+  change,
+  valueKey = "value",
+  dimensionId,
+  tab,
+  tooltip,
+  prominent,
+}) => {
   if (prominent) {
     return (
       <Tooltip content={tooltip}>
         <Flex column gap={1} flex="1 1 0">
           <TextMicro color="textLite">{label}</TextMicro>
-          <StatValue value={value} valueKey={valueKey} prominent />
+          <StatValue value={value} valueKey={valueKey} dimensionId={dimensionId} prominent />
           <ChangeIndicator change={change} tab={tab} />
         </Flex>
       </Tooltip>
@@ -46,7 +44,12 @@ const StatRow = ({ label, value, change, valueKey = "value", tab, tooltip, promi
         <TextMicro color="textLite">{label}</TextMicro>
       </Tooltip>
       <Flex alignItems="center" gap={1} flex="1 1 auto" justifyContent="end">
-        <StatValue value={value} valueKey={valueKey} justifyContent="end" />
+        <StatValue
+          value={value}
+          valueKey={valueKey}
+          dimensionId={dimensionId}
+          justifyContent="end"
+        />
         <ChangeIndicator change={change} tab={tab} />
       </Flex>
     </Flex>
@@ -76,14 +79,11 @@ const volumeStat = {
   tooltip: "Total accumulated value over the time period (rate integrated over time)",
 }
 
-const isRateUnit = units => {
-  const unit = Array.isArray(units) ? units[0] : units
-  return typeof unit === "string" && unit.endsWith("/s")
-}
-
-const ComparisonCard = ({ period, loading, showAdvanced, showVolume, tab }) => {
+const ComparisonCard = ({ period, dimensionId, loading, showAdvanced, showVolume, tab }) => {
   const chart = useChart()
-  const dateRange = formatDateRange(chart, period.after, period.before)
+  const dateRange = formatRange(chart, [period.interval.after, period.interval.before], {
+    withDate: true,
+  })
   const hasData = period.payload && period.stats && !period.error
 
   const [showEditForm, setShowEditForm] = useState(false)
@@ -141,6 +141,7 @@ const ComparisonCard = ({ period, loading, showAdvanced, showVolume, tab }) => {
                 value={period.stats[stat.key]}
                 change={period.changes?.[stat.key]}
                 valueKey={stat.key}
+                dimensionId={dimensionId}
                 tab={tab}
                 tooltip={stat.tooltip}
                 prominent
@@ -157,6 +158,7 @@ const ComparisonCard = ({ period, loading, showAdvanced, showVolume, tab }) => {
                   value={period.stats[stat.key]}
                   change={period.changes?.[stat.key]}
                   valueKey={stat.key}
+                  dimensionId={dimensionId}
                   tab={tab}
                   tooltip={stat.tooltip}
                 />
@@ -167,6 +169,7 @@ const ComparisonCard = ({ period, loading, showAdvanced, showVolume, tab }) => {
                   value={period.stats.volume}
                   change={period.changes?.volume}
                   valueKey="volume"
+                  dimensionId={dimensionId}
                   tab={tab}
                   tooltip={volumeStat.tooltip}
                 />
@@ -181,12 +184,11 @@ const ComparisonCard = ({ period, loading, showAdvanced, showVolume, tab }) => {
 
 const Compare = () => {
   const chart = useChart()
-  const { periods, loading, error } = useData()
+  const { periods, dimensionId, mixedUnits, loading, error } = useData()
   const [showCustomForm, setShowCustomForm] = useState(false)
   const showAllStats = useAttributeValue("drawer.showAdvancedStats", false)
   const tab = useAttributeValue("drawer.tab", "window")
-  const units = useAttributeValue("units")
-  const showVolume = isRateUnit(units)
+  const showVolume = hasSharedVolume(getComparedUnits(chart, useVisibleDimensionIds()))
 
   const addCustomPeriod = customPeriod => {
     const currentCustomPeriods = chart.getAttribute("customPeriods", [])
@@ -204,11 +206,13 @@ const Compare = () => {
 
   return (
     <Flex column gap={3}>
+      {mixedUnits && <TextSmall color="textDescription">{mixedUnitsNote}</TextSmall>}
       <GridContainer data-testid="comparison-grid">
         {periods.map(period => (
           <ComparisonCard
             key={period.id}
             period={period}
+            dimensionId={dimensionId}
             loading={loading}
             showAdvanced={showAllStats}
             showVolume={showVolume}
