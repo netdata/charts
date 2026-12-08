@@ -107,6 +107,19 @@ it("uses the clicked context, cloud node ID and original port labels even with c
   expect(chart.getTableCellTarget("OTHERS")).toBeNull()
 })
 
+it("targets a whole row by node and original labels without a context", () => {
+  const { chart, ids } = setup([
+    ["Gi,1", "WAN, East", "mg-b", "errors"],
+    ["[unset]", "unknown"],
+  ])
+  expect(chart.getTableRowTarget(ids[0])).toEqual({
+    nodeId: "nd-b",
+    labels: { interface: "Gi,1" },
+  })
+  expect(chart.getTableRowTarget(ids[1])).toBeNull()
+  expect(chart.getTableRowTarget("OTHERS")).toBeNull()
+})
+
 it("resolves the sole node for device-scoped series and rejects ambiguous or unknown nodes", () => {
   const { chart, ids } = setup([["Gi1", "Uplink"]], { single: true })
   expect(chart.getTableCellTarget(ids[0]).nodeId).toBe("nd-a")

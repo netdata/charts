@@ -17,15 +17,30 @@ const Button = styled.button`
   }
 `
 
-const MetricCellAction = ({ chart, id, children }) => {
-  const target = id && chart.getTableCellTarget(id)
-  if (!target) return children
-
-  const scope = chart
+const getScope = (chart, id) =>
+  chart
     .getDimensionGroups()
     .flatMap((group, index) =>
       group === "node" || group.startsWith("label:") ? [chart.getDimensionName(id, index)] : []
     )
+
+export const RowNameAction = ({ chart, id, enabled, children }) => {
+  const target = enabled && id && chart.getTableRowTarget(id)
+  if (!target) return children
+
+  return (
+    <Button type="button" onClick={() => chart.sdk.trigger("tableRowClick", chart, target)}>
+      <VisuallyHidden>{`Open charts for ${getScope(chart, id).join(", ")}`}</VisuallyHidden>
+      {children}
+    </Button>
+  )
+}
+
+const MetricCellAction = ({ chart, id, children }) => {
+  const target = id && chart.getTableCellTarget(id)
+  if (!target) return children
+
+  const scope = getScope(chart, id)
 
   return (
     <Button type="button" onClick={() => chart.sdk.trigger("tableCellClick", chart, target)}>

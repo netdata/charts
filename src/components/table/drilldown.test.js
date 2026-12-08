@@ -3,7 +3,7 @@ import { makeTestChart, renderWithChart } from "@jest/testUtilities"
 import tableFixture from "../../../fixtures/table"
 import { TableChart } from "./index"
 
-const renderTable = async (designFlavour, tableCellDrilldown = true) => {
+const renderTable = async (designFlavour, tableCellDrilldown = true, extraAttributes = {}) => {
   const payload = JSON.parse(JSON.stringify(tableFixture[0]))
   const dimensions = payload.view.dimensions
   dimensions.labels = {
@@ -19,17 +19,20 @@ const renderTable = async (designFlavour, tableCellDrilldown = true) => {
       groupByLabelDisplay: { device: ["device_alias"] },
       tableCellDrilldown,
       designFlavour,
+      ...extraAttributes,
     },
   })
   const clicks = []
+  const rowClicks = []
   sdk.on("tableCellClick", (source, target) => clicks.push([source, target]))
+  sdk.on("tableRowClick", (source, target) => rowClicks.push([source, target]))
   await act(async () => chart.fetch())
   const { user } = renderWithChart(<TableChart />, { chart })
   const row = (await screen.findAllByText("lab-cloud-unpaid"))
     .map(node => node.closest('[data-testid^="netdata-table-row"]'))
     .find(row => row?.textContent.includes("Disk sda"))
   const cell = within(row).getByTestId("netdata-table-cell-valuedisk_io_reads")
-  return { chart, clicks, cell, user, nodeId: payload.summary.nodes[0].nd }
+  return { chart, clicks, rowClicks, row, cell, user, nodeId: payload.summary.nodes[0].nd }
 }
 
 describe.each(["modern", "default"])("%s table drilldown", flavour => {
@@ -46,11 +49,34 @@ describe.each(["modern", "default"])("%s table drilldown", flavour => {
     expect(clicks).toEqual([expected, expected])
   })
 
-  it("keeps the metric read-only when drilldown is disabled", async () => {
-    const { clicks, cell, user } = await renderTable(flavour, false)
+  it("opens all charts of the row from its name with pointer or keyboard", async () => {
+    const { chart, clicks, rowClicks, row, user, nodeId } = await renderTable(flavour)
+    const button = within(row).getByRole("button", { name: /^Open charts for .*Disk sda/i })
+    const expected = [chart, { nodeId, labels: { device: "sda" } }]
+
+    await user.click(button)
+    expect(rowClicks).toEqual([expected])
+    expect(clicks).toEqual([])
+
+    button.focus()
+    await user.keyboard("{Enter}")
+    expect(rowClicks).toEqual([expected, expected])
+  })
+
+  it("keeps the metric and name read-only when drilldown is disabled", async () => {
+    const { clicks, rowClicks, row, cell, user } = await renderTable(flavour, false)
 
     expect(within(cell).queryByRole("button")).toBeNull()
+    expect(within(row).queryByRole("button", { name: /^Open charts for/i })).toBeNull()
     await user.click(cell)
     expect(clicks).toEqual([])
+    expect(rowClicks).toEqual([])
+  })
+
+  it("titles a grouped label column without changing its id", async () => {
+    const titled = await renderTable(flavour, true, { groupByLabelTitles: { device: "Disk" } })
+    expect(titled.chart.getAttribute("groupByLabelTitles")).toEqual({ device: "Disk" })
+    expect(screen.getAllByText("Disk").length).toBeGreaterThan(0)
+    expect(screen.queryByText("Label:device")).toBeNull()
   })
 })
