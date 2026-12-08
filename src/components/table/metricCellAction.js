@@ -24,15 +24,22 @@ const getScope = (chart, id) =>
       group === "node" || group.startsWith("label:") ? [chart.getDimensionName(id, index)] : []
     )
 
+const NameButton = styled(Button)`
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+`
+
 export const RowNameAction = ({ chart, id, enabled, children }) => {
   const target = enabled && id && chart.getTableRowTarget(id)
   if (!target) return children
 
   return (
-    <Button type="button" onClick={() => chart.sdk.trigger("tableRowClick", chart, target)}>
+    <NameButton type="button" onClick={() => chart.sdk.trigger("tableRowClick", chart, target)}>
       <VisuallyHidden>{`Open charts for ${getScope(chart, id).join(", ")}`}</VisuallyHidden>
       {children}
-    </Button>
+    </NameButton>
   )
 }
 

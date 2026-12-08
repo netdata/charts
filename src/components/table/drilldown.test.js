@@ -78,5 +78,8 @@ describe.each(["modern", "default"])("%s table drilldown", flavour => {
     expect(titled.chart.getAttribute("groupByLabelTitles")).toEqual({ device: "Disk" })
     expect(screen.getAllByText("Disk").length).toBeGreaterThan(0)
     expect(screen.queryByText("Label:device")).toBeNull()
+    expect(
+      titled.row.querySelector('[data-testid^="netdata-table-cell-labelLabel:device"]')
+    ).not.toBeNull()
   })
 })
