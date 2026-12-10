@@ -141,3 +141,19 @@ describe("reset zoom", () => {
     expect(chart.getAttribute("after")).toBe(-900)
   })
 })
+
+describe("move plugin with several charts", () => {
+  it("resets each chart's value range when it returns to live", () => {
+    const { sdk, chart: a } = makeTestChart({ attributes: { autoPlay: false, after: -900 } })
+    const b = sdk.makeChart()
+    sdk.appendChild(b)
+
+    a.moveY(1, 2)
+    b.moveY(3, 4)
+    a.updateAttribute("after", -900)
+    b.updateAttribute("after", -900)
+
+    expect(a.getAttribute("staticValueRange")).not.toEqual([1, 2])
+    expect(b.getAttribute("staticValueRange")).not.toEqual([3, 4])
+  })
+})

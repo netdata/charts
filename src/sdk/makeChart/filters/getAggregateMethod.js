@@ -58,13 +58,16 @@ const averageRegex = /(%|\/operation|\/run| run|\/request)/
 
 export default chart => {
   let unit = chart.getUnits()
+  if (Array.isArray(unit)) unit = unit.filter(Boolean)
 
-  unit = unit || chart.getAttribute("contextUnit")
+  unit = (Array.isArray(unit) ? unit.length : unit) ? unit : chart.getAttribute("contextUnit")
 
   if (!unit) return "avg"
 
-  let lowerUnit = unit.toLowerCase()
-  if (averageUnits.has(unit) || averageRegex.test(lowerUnit)) return "avg"
+  const isAverage = [].concat(unit).some(
+    value => averageUnits.has(value) || averageRegex.test(value.toLowerCase())
+  )
+  if (isAverage) return "avg"
 
   if (isStateUnits(unit)) return "sum"
 

@@ -9,7 +9,7 @@ const getMoveX = (after, before = 0, autoPlay = true) => {
 }
 
 export default sdk => {
-  let offAfter
+  const offAfterByChart = new WeakMap()
 
   return sdk
     .on("moveX", (chart, after, before) => {
@@ -32,12 +32,15 @@ export default sdk => {
         chart.moveX(now + after, now)
       }
 
-      if (offAfter) offAfter()
-      offAfter = chart.onAttributeChange("after", after => {
+      const prevOffAfter = offAfterByChart.get(chart)
+      if (prevOffAfter) prevOffAfter()
+
+      const offAfter = chart.onAttributeChange("after", after => {
         if (after > 0) return
 
         chart.resetStaticValueRange()
         offAfter()
       })
+      offAfterByChart.set(chart, offAfter)
     })
 }

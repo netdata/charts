@@ -116,6 +116,14 @@ describe("makeIntls x-axis time style", () => {
     expect(makeUtcIntls().formatXAxis(afternoon, "short")).toBe("12:30")
   })
 
+  it("detects midnight in the chart timezone rather than the browser timezone", () => {
+    const intls = makeIntls()
+    intls.update("Asia/Tokyo", "en-US")
+
+    expect(intls.formatXAxis(new Date("2023-01-01T15:00:00Z"))).toBe("01/02")
+    expect(intls.formatXAxis(new Date("2023-01-01T00:00:00Z"))).toBe("09:00:00")
+  })
+
   it("shows the date at midnight for the short style", () => {
     const midnight = new Date("2023-01-02T00:00:00Z")
     const intls = makeUtcIntls()
