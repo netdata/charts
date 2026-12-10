@@ -141,6 +141,7 @@ export const modernLabelColumn = (chart, options = {}) => {
           <MergedHeader label={base.name} column={column} table={table} merged={mergedLabels} />
         )
       : makeHeader(base.name),
+    headerString: () => [base.name, ...mergedLabels.map(({ name }) => name)].join(", "),
     cell: ({
       row: {
         original: { ids },

@@ -30,6 +30,7 @@ export const labelColumn = (chart, { fallbackExpandKey, partIndex, header = "Nam
   id: `label${header || ""}${partIndex || ""}`,
   name: header,
   header: () => <TextSmall strong>{header}</TextSmall>,
+  headerString: () => header,
   sortingFn: (rowA, rowB) => {
     return (chart.getDimensionName(rowA.original.ids?.[0], partIndex) || "-").localeCompare(
       chart.getDimensionName(rowB.original.ids?.[0], partIndex) || "-",
