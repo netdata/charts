@@ -42,7 +42,7 @@ export const buildBoxTree = (ids, grouped, nodes, nodesById) => {
     children: [],
     count: 0,
   }
-  const groups = { "": root }
+  const groups = Object.assign(Object.create(null), { "": root })
 
   ids.forEach(id => {
     const parts = id.split(",")

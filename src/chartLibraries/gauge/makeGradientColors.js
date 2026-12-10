@@ -1,3 +1,5 @@
+import { expandShortHex } from "@/chartLibraries/helpers/color"
+
 const hexToRgb = hex => {
   const h = hex.replace("#", "")
   return [
@@ -16,7 +18,9 @@ const rgbToHex = (r, g, b) =>
     })
     .join("")
 
-const lightenColor = (hexColor, factor = 0.6) => {
+const lightenColor = (color, factor = 0.6) => {
+  const hexColor = expandShortHex(color)
+  if (!/^#[0-9a-f]{6}$/i.test(hexColor)) return color
   const [r, g, b] = hexToRgb(hexColor)
   return rgbToHex(r + (255 - r) * factor, g + (255 - g) * factor, b + (255 - b) * factor)
 }

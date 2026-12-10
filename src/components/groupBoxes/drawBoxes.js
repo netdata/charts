@@ -32,16 +32,7 @@ export const makeGetColor = (min, max, colorRange) =>
   scaleLinear().domain([min, max]).range(colorRange)
 
 export default (chart, el, { onMouseenter, onMouseout }, options = {}) => {
-  const {
-    cellSize,
-    cellPadding,
-    cellStroke = 2,
-    lineWidth = 1,
-    colorRange = [
-      chart.getThemeAttribute("themeGroupBoxesMin"),
-      chart.getThemeAttribute("themeGroupBoxesMax"),
-    ],
-  } = options
+  const { cellSize, cellPadding, cellStroke = 2, lineWidth = 1 } = options
   const canvas = el.getContext("2d")
 
   const backgroundEl = createCanvas(canvas.width, canvas.height)
@@ -77,6 +68,10 @@ export default (chart, el, { onMouseenter, onMouseout }, options = {}) => {
     const min = chart.getAttribute("min")
     const max = chart.getAttribute("max")
 
+    const colorRange = options.colorRange || [
+      chart.getThemeAttribute("themeGroupBoxesMin"),
+      chart.getThemeAttribute("themeGroupBoxesMax"),
+    ]
     const getColor = makeGetColor(min, max, colorRange)
 
     const drawBox = (ctx, id, index) => {

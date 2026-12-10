@@ -1,6 +1,72 @@
 import { makeTestChart } from "@jest/testUtilities"
 import d3pieChart from "./index"
 
+const mountPie = async ({ ids, values, names = {} }) => {
+  const { sdk, chart } = makeTestChart({ attributes: { loaded: true } })
+  chart.getPayload = () => ({ data: [values] })
+  chart.getVisibleDimensionIds = () => ids
+  chart.getDimensionValue = id => values[ids.indexOf(id)]
+  chart.getDimensionName = id => names[id] || id
+  chart.selectDimensionColor = () => "#ff0000"
+  chart.getClosestRow = () => -1
+  const instance = d3pieChart(sdk, chart)
+  const parent = document.createElement("div")
+  const element = document.createElement("div")
+  parent.appendChild(element)
+  document.body.appendChild(parent)
+  instance.mount(element)
+  await new Promise(resolve => setTimeout(resolve, 20))
+  return { chart, instance, element }
+}
+
+describe("d3pie rendering", () => {
+  beforeAll(() => {
+    window.SVGElement.prototype.getBBox = () => ({ x: 0, y: 0, width: 10, height: 10 })
+  })
+
+  afterAll(() => {
+    delete window.SVGElement.prototype.getBBox
+  })
+
+  it("keeps real dimension names after a resize regroups the segments", async () => {
+    const OriginalResizeObserver = window.ResizeObserver
+    const callbacks = []
+    window.ResizeObserver = class {
+      constructor(callback) {
+        callbacks.push(callback)
+      }
+      observe() {}
+      disconnect() {}
+    }
+
+    const values = [50, 40, 30, 20, 10, 9, 8, 7]
+    const { element } = await mountPie({ ids: values.map((_, i) => `d${i}`), values })
+    window.ResizeObserver = OriginalResizeObserver
+    const labelsBefore = element.textContent
+
+    callbacks.forEach(callback => {
+      callback()
+      callback()
+    })
+    await new Promise(resolve => setTimeout(resolve, 300))
+
+    expect(labelsBefore).toContain("d4")
+    expect(element.textContent).toContain("d4")
+    expect(element.textContent).toBe(labelsBefore)
+  })
+
+  it("labels segments with dimension names", async () => {
+    const { element } = await mountPie({
+      ids: ["d_a", "d_b"],
+      values: [60, 40],
+      names: { d_a: "Alpha", d_b: "Beta" },
+    })
+
+    expect(element.textContent).toContain("Alpha")
+    expect(element.textContent).not.toContain("d_a")
+  })
+})
+
 describe("d3pieChart", () => {
   it("creates chart instance with required methods", () => {
     const { sdk, chart } = makeTestChart()

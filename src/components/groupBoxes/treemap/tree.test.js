@@ -82,4 +82,10 @@ describe("group boxes tree", () => {
 
     expect(root.children[0]).toMatchObject({ name: "Storefront", value: "mg-1" })
   })
+
+  it("groups values named like object prototype keys", () => {
+    const root = buildBoxTree(["constructor,a", "toString,b"], ["label:ns", "label:pod"], {})
+    expect(root.children.map(child => child.name)).toEqual(["constructor", "toString"])
+    expect(root.children.map(child => child.children.length)).toEqual([1, 1])
+  })
 })

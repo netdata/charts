@@ -25,4 +25,13 @@ describe("lightenColor", () => {
     const light = lightenColor("#000000", 0.5)
     expect(light).toBe("#808080")
   })
+
+  it("expands short hex colors", () => {
+    expect(lightenColor("#f00", 0)).toBe("#ff0000")
+  })
+
+  it("returns unparseable colors unchanged", () => {
+    expect(lightenColor("red")).toBe("red")
+    expect(lightenColor("rgb(1,2,3)")).toBe("rgb(1,2,3)")
+  })
 })
