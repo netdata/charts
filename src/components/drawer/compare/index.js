@@ -115,7 +115,13 @@ const ComparisonCard = ({ period, dimensionId, loading, showAdvanced, showVolume
         )}
       </Flex>
 
-      {!hasData ? (
+      {showEditForm ? (
+        <CustomPeriodForm
+          initialValues={period}
+          onSubmit={updatePeriod}
+          onCancel={() => setShowEditForm(false)}
+        />
+      ) : !hasData ? (
         <Flex column gap={1}>
           <TextMicro color="textDescription">
             {period.error
@@ -125,12 +131,6 @@ const ComparisonCard = ({ period, dimensionId, loading, showAdvanced, showVolume
                 : "No data available for the selected time range"}
           </TextMicro>
         </Flex>
-      ) : showEditForm ? (
-        <CustomPeriodForm
-          initialValues={period}
-          onSubmit={updatePeriod}
-          onCancel={() => setShowEditForm(false)}
-        />
       ) : (
         <Flex column gap={2}>
           <Flex gap={2}>

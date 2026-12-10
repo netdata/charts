@@ -84,9 +84,9 @@ export const getMainPeriodPayload = chart => {
   }
 }
 
-const isSameBatch = (request, { sourcePayload, viewUpdateEvery, periodsKey, requestKey }) =>
-  request?.requestKey === requestKey &&
-  request?.sourcePayload === sourcePayload &&
+const isSameBatch = (request, { viewUpdateEvery, periodsKey, requestKey }) =>
+  !!request &&
+  request.requestKey === requestKey &&
   request.viewUpdateEvery === viewUpdateEvery &&
   request.periodsKey === periodsKey
 
@@ -120,16 +120,14 @@ export const fetchComparisonData = chart => {
   const mainPayload = getMainPeriodPayload(chart)
   if (!mainPayload) return Promise.resolve([])
 
-  const sourcePayload = chart.getPayload()
   const viewUpdateEvery = chart.getAttribute("viewUpdateEvery", 1)
   const periods = getComparisonPeriods(
     getCurrentTimeRange(chart),
     chart.getAttribute("customPeriods", [])
   )
   const batch = {
-    sourcePayload,
     viewUpdateEvery,
-    periodsKey: JSON.stringify(periods),
+    periodsKey: JSON.stringify(chart.getAttribute("customPeriods", [])),
     requestKey: chart.getAttribute("payloadRequestKey"),
   }
   const activeRequest = comparisonRequests.get(chart)

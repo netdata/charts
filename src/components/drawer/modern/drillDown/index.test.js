@@ -294,6 +294,13 @@ describe("Modern drill down", () => {
     expect(screen.getByText("Error loading drilldown data: boom")).toBeInTheDocument()
   })
 
+  it("keeps the group by control reachable when the data did not load", async () => {
+    const { chart } = await renderDrillDown()
+    await act(() => chart.updateAttribute("drilldown.error", "boom"))
+
+    expect(screen.getByRole("button", { name: "Group by" })).toBeInTheDocument()
+  })
+
   it("marks loading while there is nothing to show yet", async () => {
     const { chart } = await renderDrillDown()
     await act(() => chart.updateAttribute("drilldown.loading", true))

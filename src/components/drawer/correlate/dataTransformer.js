@@ -14,6 +14,11 @@ const getCorrelationStrength = weight => {
   return "Very Weak"
 }
 
+const getPercentChange = (now, then) =>
+  Number.isFinite(now) && Number.isFinite(then) && then !== 0
+    ? ((now - then) / Math.abs(then)) * 100
+    : 0
+
 const transformItem = (item, indexes, chart) => {
   const ids = splitGroupedValue(item?.id)
   const names = splitGroupedValue(item?.nm)
@@ -52,7 +57,7 @@ const transformItem = (item, indexes, chart) => {
     timeframeCount: timeframe[4],
     baselineAvg,
     baselineCount: baseline[4],
-    percentChange: baselineAvg !== 0 ? ((timeframeAvg - baselineAvg) / baselineAvg) * 100 : 0,
+    percentChange: getPercentChange(timeframeAvg, baselineAvg),
     correlationStrength: getCorrelationStrength(correlationWeight),
   }
 }

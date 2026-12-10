@@ -78,10 +78,23 @@ const DrillDown = () => {
   )
   const virtualizeOptions = useMemo(() => ({ overscan: 1, getItemKey }), [getItemKey])
 
+  const groupByControl = (
+    <GroupBy
+      groupByKey="drilldown.groupBy"
+      groupByLabelKey="drilldown.groupByLabel"
+      sortByKey="drilldown.groupBySortBy"
+      expandedKey="drilldown.groupByExpanded"
+      onChange={selected => updateDrilldownGroupBy(chart, selected)}
+      trackingId="drilldown-group-by"
+      emptyMessage="Deselecting everything will use GROUP BY NODE, INSTANCE, DIMENSION by default"
+    />
+  )
+
   if (error) {
     return (
-      <Flex padding={[3]} justifyContent="center" color="text">
-        Error loading drilldown data: {error}
+      <Flex column gap={2} padding={[3]} alignItems="center" color="text">
+        <Flex>Error loading drilldown data: {error}</Flex>
+        {groupByControl}
       </Flex>
     )
   }
@@ -130,17 +143,7 @@ const DrillDown = () => {
         virtualizeOptions={virtualizeOptions}
         tableRef={tableRef}
         width="100%"
-        headerChildren={
-          <GroupBy
-            groupByKey="drilldown.groupBy"
-            groupByLabelKey="drilldown.groupByLabel"
-            sortByKey="drilldown.groupBySortBy"
-            expandedKey="drilldown.groupByExpanded"
-            onChange={selected => updateDrilldownGroupBy(chart, selected)}
-            trackingId="drilldown-group-by"
-            emptyMessage="Deselecting everything will use GROUP BY NODE, INSTANCE, DIMENSION by default"
-          />
-        }
+        headerChildren={groupByControl}
       />
     </Flex>
   )

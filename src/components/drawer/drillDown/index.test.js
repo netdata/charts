@@ -212,6 +212,15 @@ describe("DrillDown", () => {
     })
   })
 
+  it("keeps the group by control reachable when the data did not load", async () => {
+    const { chart } = makeTestChart({ attributes: { drawer: { action: "compare" } } })
+    renderWithChart(<DrillDown />, { chart })
+    await act(() => chart.updateAttribute("drilldown.error", "boom"))
+
+    expect(screen.getByText("Error loading drilldown data: boom")).toBeInTheDocument()
+    expect(screen.getByText("Group by")).toBeInTheDocument()
+  })
+
   it("keeps a 6,000-row expanded hierarchy inside a virtualized table viewport", async () => {
     const { chart, user } = renderWithChart(
       <Box height={100}>

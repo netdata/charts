@@ -178,7 +178,8 @@ const ModernBars = ({ height }) => {
   const inTile = useInModernTile()
 
   const [from, to, total, ids] = useMemo(() => {
-    const index = chart.getClosestRow(x) || data.length - 1
+    const closestRow = chart.getClosestRow(x)
+    const index = closestRow >= 0 ? closestRow : data.length - 1
 
     let dimensionIds = chart.onHoverSortDimensions(index, getSort(row, dimensionsSort)) || []
 

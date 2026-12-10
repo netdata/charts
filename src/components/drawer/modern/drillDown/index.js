@@ -78,7 +78,13 @@ const DrillDown = () => {
   )
   const virtualizeOptions = useMemo(() => ({ overscan: 1, getItemKey }), [getItemKey])
 
-  if (error) return <Note>Error loading drilldown data: {error}</Note>
+  if (error)
+    return (
+      <Flex column gap={2}>
+        <Note>Error loading drilldown data: {error}</Note>
+        <GroupByChips levels={groupedBy} />
+      </Flex>
+    )
 
   const empty = !hierarchicalData || hierarchicalData.length === 0
 

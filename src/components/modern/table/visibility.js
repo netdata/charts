@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react"
+import { useCallback } from "react"
+import { useAttributeValue, useChart } from "@/components/provider"
 import { getMergedLabelVisibility } from "./columns"
 
 const emptyVisibility = {}
@@ -14,19 +15,22 @@ const fromKey = key =>
     : emptyVisibility
 
 export const useModernColumnVisibility = (columns, enabled = true) => {
+  const chart = useChart()
   const key = enabled ? getMergedKey(columns) : ""
-  const [state, setState] = useState(() => ({ key, visibility: fromKey(key) }))
-  const current = state.key === key ? state : { key, visibility: fromKey(key) }
-
-  if (current !== state) setState(current)
+  const stored = useAttributeValue("modernColumnVisibility")
+  const current = stored?.key === key ? stored : { key, visibility: fromKey(key) }
 
   const setVisibility = useCallback(
-    value =>
-      setState(prev => ({
-        key: prev.key,
-        visibility: typeof value === "function" ? value(prev.visibility) : value,
-      })),
-    []
+    value => {
+      const prev = chart.getAttribute("modernColumnVisibility")
+      const visibility = prev?.key === key ? prev.visibility : fromKey(key)
+
+      chart.updateAttribute("modernColumnVisibility", {
+        key,
+        visibility: typeof value === "function" ? value(visibility) : value,
+      })
+    },
+    [chart, key]
   )
 
   return [current.visibility, setVisibility]

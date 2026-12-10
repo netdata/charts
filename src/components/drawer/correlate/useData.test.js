@@ -291,6 +291,22 @@ describe("useData requests", () => {
     })
   })
 
+  it("reuses the scan of a live window when the hook remounts after the chart refreshed", async () => {
+    await withCountedRequests(async (urls, getWeights) => {
+      const chart = makeScanChart({ after: -900, before: 0, renderedAt: 1_000_000_000 }, getWeights)
+      const first = renderWithChart(<Probe />, { chart })
+      await waitFor(() => expect(screen.getByTestId("probe")).toHaveTextContent("idle:1"))
+      first.unmount()
+
+      act(() => chart.updateAttribute("renderedAt", 1_000_005_000))
+      renderWithChart(<Probe />, { chart })
+
+      await new Promise(resolve => setTimeout(resolve, 20))
+      expect(urls).toHaveLength(1)
+      expect(screen.getByTestId("probe")).toHaveTextContent("idle:1")
+    })
+  })
+
   it("stores the scanned window with the data", async () => {
     await withCountedRequests(async (_, getWeights) => {
       const chart = makeScanChart({ after: -900, before: 0, renderedAt: 1_000_000_000 }, getWeights)

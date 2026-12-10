@@ -111,7 +111,7 @@ const Dimensions = () => {
   )
 
   const bulkActions = useMemo(() => {
-    const filename = `${chart.getAttribute("name") || chart.getAttribute("contextScope").join("-").replace(".", "_")}`
+    const filename = `${chart.getAttribute("name") || chart.getAttribute("contextScope").join("-").replace(/\./g, "_")}`
 
     return {
       download: {
