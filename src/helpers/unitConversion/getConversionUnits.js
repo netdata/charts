@@ -3,6 +3,7 @@ import conversableUnits, {
   keys as conversableKeys,
 } from "@/helpers/units/conversableUnits"
 import { shouldUseExponential } from "@/helpers/formatNumber"
+import scalableUnits from "@/helpers/units/scalableUnits"
 import convert, {
   getScales,
   getUnitConfig,
@@ -16,6 +17,12 @@ const selfOrExponent = (u, scaleByKey, exponent = getExponent(u)) => {
 
   return Math.pow(scaleByKey[u] || 1, exponent)
 }
+
+const getSourceScale = (config, scaleByKey) =>
+  selfOrExponent(config.prefix_symbol, scaleByKey, config.exponent) *
+  (config.source_chronos
+    ? selfOrExponent(config.source_chronos, scalableUnits.chronos, config.exponent)
+    : 1)
 
 const precisionSoftMax = 5
 const precisionHardMax = 10
@@ -80,8 +87,7 @@ const scalable = (chart, units, min, max, desiredUnits, maxDecimals) => {
 
   const config = getUnitConfig(units)
   const base = config.base_unit ?? config.print_symbol ?? units
-  const prefix = config.prefix_symbol
-  const prefixScale = selfOrExponent(prefix, scaleByKey, config.exponent)
+  const prefixScale = getSourceScale(config, scaleByKey)
 
   if (scaleKeys.includes(desiredUnits))
     return makeScalableCandidate(desiredUnits, scaleByKey, prefixScale, base, config.exponent)
@@ -183,7 +189,7 @@ const getUnprefixedCandidate = unit => {
   const [, scaleByKey] = getScales(unit)
   const config = getUnitConfig(unit)
   const base = config.base_unit ?? config.print_symbol ?? unit
-  const sourceScale = selfOrExponent(config.prefix_symbol, scaleByKey, config.exponent)
+  const sourceScale = getSourceScale(config, scaleByKey)
 
   return makeScalableCandidate("1", scaleByKey, sourceScale, base, config.exponent)
 }
