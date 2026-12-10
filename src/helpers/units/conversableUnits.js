@@ -1,5 +1,3 @@
-import zeropad from "@/helpers/zeropad"
-
 export const makeConversableKey = (unit, scale) => `${unit}-${scale}`
 
 export const compactDurationUnitKeys = [
@@ -24,8 +22,8 @@ const seconds2time = (seconds, maxTimeUnit, minTimeUnit = "MS") => {
   ]
   const startIndex = durationUnits.findIndex(([unit]) => unit === maxTimeUnit)
   const selectedUnits = durationUnits.slice(startIndex === -1 ? durationUnits.length : startIndex)
-  const sign = seconds < 0 ? "-" : ""
   let ticks = Math.round(Math.abs(seconds) * precision)
+  const sign = seconds < 0 && ticks ? "-" : ""
   const parts = []
 
   selectedUnits.forEach(([, suffix, secondsPerUnit]) => {
@@ -46,6 +44,14 @@ const seconds2time = (seconds, maxTimeUnit, minTimeUnit = "MS") => {
   if (secondsString !== "0s" || !parts.length) parts.push(secondsString)
 
   return `${sign}${parts.join("")}`
+}
+
+const nanosecondsToFixed = (nanoseconds, nanosecondsPerUnit, decimals) => {
+  const scale = 10 ** decimals
+  const scaled = Math.round((Math.abs(nanoseconds) / nanosecondsPerUnit) * scale)
+  const sign = nanoseconds < 0 && scaled ? "-" : ""
+
+  return `${sign}${Math.floor(scaled / scale)}.${String(scaled % scale).padStart(decimals, "0")}`
 }
 
 const twoFixed =
@@ -144,55 +150,21 @@ export default {
   ns: {
     ns: {
       check: (chart, max) => chart.getAttribute("secondsAsTime") && max < 1_000,
-      convert: function (nanoseconds) {
-        let tms = Math.round(nanoseconds * 10)
-        nanoseconds = Math.floor(tms / 10)
-
-        tms -= nanoseconds * 10
-
-        return `${nanoseconds}.${zeropad(tms)}`
-      },
+      convert: nanoseconds => nanosecondsToFixed(nanoseconds, 1, 1),
     },
     us: {
       check: (chart, max) =>
         chart.getAttribute("secondsAsTime") && max >= 1_000 && max < 1_000 * 1_000,
-      convert: function (nanoseconds) {
-        nanoseconds = Math.round(nanoseconds)
-
-        let microseconds = Math.floor(nanoseconds / 1_000)
-        nanoseconds -= microseconds * 1_000
-
-        nanoseconds = Math.round(nanoseconds / 10)
-
-        return `${microseconds}.${zeropad(nanoseconds)}`
-      },
+      convert: nanoseconds => nanosecondsToFixed(nanoseconds, 1_000, 2),
     },
     ms: {
       check: (chart, max) =>
         chart.getAttribute("secondsAsTime") && max >= 1_000 * 1_000 && max < 1_000 * 1_000 * 1_000,
-      convert: function (nanoseconds) {
-        nanoseconds = Math.round(nanoseconds)
-
-        let milliseconds = Math.floor(nanoseconds / 1_000 / 1_000)
-        nanoseconds -= milliseconds * 1_000 * 1_000
-
-        nanoseconds = Math.round(nanoseconds / 1_000 / 10)
-
-        return `${milliseconds}.${zeropad(nanoseconds)}`
-      },
+      convert: nanoseconds => nanosecondsToFixed(nanoseconds, 1_000 * 1_000, 2),
     },
     s: {
       check: (chart, max) => chart.getAttribute("secondsAsTime") && max >= 1_000 * 1_000 * 1_000,
-      convert: nanoseconds => {
-        nanoseconds = Math.round(nanoseconds)
-
-        let seconds = Math.floor(nanoseconds / 1_000 / 1_000 / 1_000)
-        nanoseconds -= seconds * 1_000 * 1_000 * 1_000
-
-        nanoseconds = Math.round(nanoseconds / 1_000 / 1_000 / 10)
-
-        return `${seconds}.${zeropad(nanoseconds)}`
-      },
+      convert: nanoseconds => nanosecondsToFixed(nanoseconds, 1_000 * 1_000 * 1_000, 2),
     },
   },
   ms: {

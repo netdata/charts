@@ -98,7 +98,9 @@ const NumberFormat = () => {
   }
 
   const handleFractionDigitsChange = e => {
-    const value = e.target.value === "" ? null : Number(e.target.value)
+    const number = Number(e.target.value)
+    const value =
+      e.target.value === "" || isNaN(number) ? null : Math.min(6, Math.max(0, Math.trunc(number)))
     setStaticFractionDigits(value)
     update({ staticFractionDigits: value })
   }

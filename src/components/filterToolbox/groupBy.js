@@ -38,7 +38,7 @@ const useDefaultItems = (chart, { groupByKey, contextScope, showPostAggregations
       },
       hasMultipleContexts && { nm: "context", id: "context", key: "contexts" },
     ].filter(Boolean)
-  }, [groupByKey, contextScope])
+  }, [groupByKey, contextScope, showPostAggregations])
 
 const tooltipProps = {
   heading: "Group by",

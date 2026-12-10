@@ -146,6 +146,16 @@ describe("conversableUnits", () => {
       expect(result).toMatch(/^\d+\.\d+$/)
     })
 
+    it("renders true values at each branch precision", () => {
+      expect(conversableUnits.ns.ns.convert(1.5)).toBe("1.5")
+      expect(conversableUnits.ns.ns.convert(-1.5)).toBe("-1.5")
+      expect(conversableUnits.ns.ns.convert(-0.01)).toBe("0.0")
+      expect(conversableUnits.ns.us.convert(1996)).toBe("2.00")
+      expect(conversableUnits.ns.us.convert(1500)).toBe("1.50")
+      expect(conversableUnits.ns.ms.convert(1999999)).toBe("2.00")
+      expect(conversableUnits.ns.s.convert(1999999999)).toBe("2.00")
+    })
+
     it("does not convert when secondsAsTime is false", () => {
       chart.updateAttribute("secondsAsTime", false)
 
@@ -252,6 +262,11 @@ describe("conversableUnits", () => {
       expect(converter.check(chart, 0.001)).toBe(false)
 
       expect(converter.convert(0.0005)).toBe(500)
+    })
+
+    it("does not render a minus sign for durations that round to zero", () => {
+      expect(conversableUnits.s["mm:ss"].convert(-0.004)).toBe("0s")
+      expect(conversableUnits.s["mm:ss"].convert(-0.5)).toBe("-0s.50")
     })
 
     it("converts to milliseconds for small values", () => {

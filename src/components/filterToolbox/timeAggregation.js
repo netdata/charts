@@ -5,6 +5,8 @@ import Dropdown from "./dropdownSingleSelect"
 
 export const useMenuItems = (chart, perTier = []) => {
   const [firstTier, ...restTiers] = perTier
+  const tieredPoints = restTiers.reduce((h, t) => h + t.points, 0)
+  const totalPoints = (firstTier?.points || 0) + tieredPoints
   return useMemo(
     () =>
       [
@@ -52,14 +54,15 @@ export const useMenuItems = (chart, perTier = []) => {
           "data-track": chart.track("time-aggregation-latest"),
         },
         Array.isArray(restTiers) &&
-          typeof firstTier?.points !== "undefined" && {
+          typeof firstTier?.points !== "undefined" &&
+          totalPoints > 0 && {
             justDesc: true,
-            description: `The functions below lose accuracy when applied on tiered data, compared to high resolution data. Your current query is ${
-              (firstTier.points * 100.0) / perTier.reduce((h, t) => h + t.points, 0)
-            }% high resolution and ${
-              (restTiers.reduce((h, t) => h + t.points, 0) * 100.0) /
-              perTier.reduce((h, t) => h + t.points, 0).toFixed(2)
-            }% tiered data of lower resolution.`,
+            description: `The functions below lose accuracy when applied on tiered data, compared to high resolution data. Your current query is ${(
+              (firstTier.points * 100.0) /
+              totalPoints
+            ).toFixed(2)}% high resolution and ${((tieredPoints * 100.0) / totalPoints).toFixed(
+              2
+            )}% tiered data of lower resolution.`,
           },
         {
           value: "percentile",
@@ -135,7 +138,7 @@ export const useMenuItems = (chart, perTier = []) => {
           "data-track": chart.track("time-aggregation-des"),
         },
       ].filter(Boolean),
-    [chart, firstTier?.points]
+    [chart, firstTier?.points, tieredPoints]
   )
 }
 

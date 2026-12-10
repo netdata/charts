@@ -35,10 +35,14 @@ export const useFilteredNodeIds = () => {
 
   const forceUpdate = useForceUpdate()
 
-  useImmediateListener(() => {
-    chart.onAttributeChange("selectedNodeLabelsFilter", forceUpdate)
-    chart.onAttributeChange("selectedNodes", forceUpdate)
-  }, [chart])
+  useImmediateListener(
+    () =>
+      unregister(
+        chart.onAttributeChange("selectedNodeLabelsFilter", forceUpdate),
+        chart.onAttributeChange("selectedNodes", forceUpdate)
+      ),
+    [chart]
+  )
 
   return chart.getFilteredNodeIds()
 }
@@ -185,24 +189,7 @@ export const usePayload = () => {
   return chart.getPayload()
 }
 
-export const useChartError = () => {
-  const [error, setError] = useState(null)
-  const chart = useChart()
-  const forceUpdate = useForceUpdate()
-
-  useImmediateListener(() => {
-    const handleFetch = errorMessage => {
-      setError(errorMessage)
-      forceUpdate()
-    }
-
-    return chart
-      .on("successFetch", () => handleFetch(chart.getAttribute("error")))
-      .on("failFetch", () => handleFetch(chart.getAttribute("error")))
-  }, [chart])
-
-  return error
-}
+export const useChartError = () => useAttributeValue("error", null)
 
 export const useFormatTime = value => {
   const chart = useChart()

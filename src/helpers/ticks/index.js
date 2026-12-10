@@ -63,7 +63,7 @@ const durationStepsInSeconds = [
 ]
 
 const getMaxTicks = ({ pixels, pixelsPerTick, minPixelsPerTick = pixelsPerTick }) =>
-  Math.max(2, Math.ceil(pixels / Math.max(pixelsPerTick || 1, minPixelsPerTick || 1)))
+  Math.max(2, Math.ceil(pixels / Math.max(pixelsPerTick || 1, minPixelsPerTick || 1)) || 0)
 
 const getPrecision = step => {
   if (!isFinite(step) || step === 0) return 0

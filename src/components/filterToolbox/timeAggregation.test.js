@@ -37,4 +37,30 @@ describe("time aggregation menu items", () => {
 
     expect(latest.description).toMatch(/fall back to average/i)
   })
+
+  const tierNote = perTier => {
+    const { result } = renderHook(() => useMenuItems(chart, perTier))
+    return result.current.find(item => item.description?.includes("lose accuracy"))
+  }
+
+  it("rounds the tier percentages to two decimals", () => {
+    const note = tierNote([{ points: 1 }, { points: 2 }])
+
+    expect(note.description).toContain("33.33% high resolution and 66.67% tiered data")
+  })
+
+  it("omits the tier note when there are no points", () => {
+    expect(tierNote([{ points: 0 }, { points: 0 }])).toBeUndefined()
+  })
+
+  it("recomputes the tier note when a lower tier changes", () => {
+    const { result, rerender } = renderHook(({ tiers }) => useMenuItems(chart, tiers), {
+      initialProps: { tiers: [{ points: 1 }, { points: 1 }] },
+    })
+
+    rerender({ tiers: [{ points: 1 }, { points: 3 }] })
+
+    const note = result.current.find(item => item.description?.includes("lose accuracy"))
+    expect(note.description).toContain("25.00% high resolution and 75.00% tiered data")
+  })
 })

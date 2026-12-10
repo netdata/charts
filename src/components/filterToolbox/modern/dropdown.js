@@ -79,7 +79,7 @@ const menuOnlyProps = [
 const omitMenuProps = props =>
   Object.fromEntries(Object.entries(props).filter(([key]) => !menuOnlyProps.includes(key)))
 
-const getSelectedIds = values => (values || []).map(v => v?.value ?? v).sort()
+export const getSelectedIds = values => (values || []).map(v => v?.value ?? v).sort()
 
 const collectSelected = (options, result = []) =>
   options.reduce((h, option) => {

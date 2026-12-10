@@ -185,4 +185,8 @@ describe("axis tick planner", () => {
       36000,
     ])
   })
+
+  it("falls back to the minimum tick count when pixels are missing", () => {
+    expect(makeAxisTicks({ min: 0, max: 10 }).length).toBeGreaterThan(0)
+  })
 })

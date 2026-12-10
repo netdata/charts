@@ -85,6 +85,13 @@ describe("shortForLength", () => {
     expect(result).toContain("...")
   })
 
+  it("uses the available length and never collapses to a bare ellipsis", () => {
+    expect(shortForLength("x".repeat(200), 30)).toHaveLength(30)
+    expect(shortForLength("abcde", 4)).toBe("a...")
+    expect(shortForLength("aaaa", 3)).toBe("...")
+    expect(shortForLength("abcdefgh", 4)).not.toBe("...")
+  })
+
   it("terminates instead of hanging for maxLength below the ellipsis floor", () => {
     expect(shortForLength("systemd-journald-eu-west-1b", 0)).toBe("...")
     expect(shortForLength("systemd-journald-eu-west-1b", 1)).toBe("...")

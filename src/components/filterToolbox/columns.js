@@ -182,7 +182,7 @@ const queryCountsCell =
           background="progressBg"
           color={["green", "deyork"]}
           height={2}
-          width={`${(qr / (sl + ex)) * 100}%`}
+          width={`${sl + ex ? (qr / (sl + ex)) * 100 : 0}%`}
           containerWidth="100%"
           border="none"
         />
