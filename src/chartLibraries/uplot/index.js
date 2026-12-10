@@ -1193,7 +1193,7 @@ export default (sdk, chart) => {
 
   const clearPanState = () =>
     chart
-      .getApplicableNodes({ syncPanning: true })
+      .getApplicableNodes({ syncPanning: true }, { inherit: true })
       .forEach(node => node.updateAttributes({ enabledHover: true, panning: false }))
 
   const clearHighlightState = () =>

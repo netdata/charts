@@ -17,7 +17,7 @@ export default sdk => {
       const move = getMoveX(after, before, autoPlay)
       if (move.after < 0) move.liveAfter = move.after
 
-      chart.getApplicableNodes({ syncPanning: true }).forEach(node => {
+      chart.getApplicableNodes({ syncPanning: true }, { inherit: true }).forEach(node => {
         node.updateAttributes(move)
 
         if (!node.getAttribute("active")) node.updateAttribute("loaded", false)

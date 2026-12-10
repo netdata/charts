@@ -29,7 +29,6 @@ describe("move plugin", () => {
       })),
       lastFetch: [0, 0],
       getDateWindow: jest.fn(() => [0, 0]),
-      updateAttribute: jest.fn(),
     }
 
     chart.getApplicableNodes = jest.fn(() => [mockNode])
@@ -155,5 +154,53 @@ describe("move plugin with several charts", () => {
 
     expect(a.getAttribute("staticValueRange")).not.toEqual([1, 2])
     expect(b.getAttribute("staticValueRange")).not.toEqual([3, 4])
+  })
+})
+
+describe("move plugin with a group under a container that does not sync panning", () => {
+  const setup = () => {
+    const { sdk, chart: pageChart } = makeTestChart({
+      attributes: { autoPlay: false, after: -900 },
+    })
+    const boundary = sdk.makeContainer({ attributes: { syncPanning: false } })
+    sdk.appendChild(boundary)
+    const group = sdk.makeContainer({ attributes: { syncPanning: true, after: -300 } })
+    boundary.appendChild(group)
+    const first = sdk.makeChart({ attributes: { syncPanning: true, after: -300 } })
+    const second = sdk.makeChart({ attributes: { syncPanning: true, after: -300 } })
+    group.appendChild(first)
+    group.appendChild(second)
+
+    return { sdk, pageChart, group, first, second }
+  }
+
+  it("moves the charts of the group together and leaves the page alone", () => {
+    const { sdk, pageChart, group, first, second } = setup()
+
+    first.moveX(-7200, 0)
+
+    expect(second.getAttribute("after")).toBe(-7200)
+    expect(group.getAttribute("after")).toBe(-7200)
+    expect(pageChart.getAttribute("after")).toBe(-900)
+    expect(sdk.getRoot().getAttribute("after")).not.toBe(-7200)
+  })
+
+  it("leaves the group alone when the page moves", () => {
+    const { sdk, pageChart, group, first, second } = setup()
+
+    sdk.getRoot().moveX(-3600, 0)
+
+    expect(pageChart.getAttribute("after")).toBe(-3600)
+    expect(group.getAttribute("after")).toBe(-300)
+    expect(first.getAttribute("after")).toBe(-300)
+    expect(second.getAttribute("after")).toBe(-300)
+  })
+
+  it("leaves the group alone when a page chart moves", () => {
+    const { pageChart, first } = setup()
+
+    pageChart.moveX(-1800, 0)
+
+    expect(first.getAttribute("after")).toBe(-300)
   })
 })
