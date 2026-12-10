@@ -1,3 +1,4 @@
+import { colors } from "@/helpers/annotations"
 import annotationsPlotter from "./annotations"
 
 describe("annotations plotter", () => {
@@ -93,5 +94,25 @@ describe("annotations plotter", () => {
 
     expect(mockCtx.fillRect).toHaveBeenCalled()
     expect(mockCtx.strokeRect).toHaveBeenCalled()
+  })
+
+  it("draws the empty-data strip after the partial and overflow strips", () => {
+    const styles = []
+    Object.defineProperty(mockCtx, "fillStyle", {
+      get: () => "",
+      set: v => {
+        styles.push(v)
+      },
+    })
+    mockChartUI.chart.getPayload = () => ({
+      all: [
+        [1000, { pa: 7 }, { pa: 0 }],
+        [2000, { pa: 0 }, { pa: 0 }],
+      ],
+    })
+
+    annotationsPlotter(mockChartUI)(mockPlotter)
+
+    expect(styles.slice(1, 4)).toEqual([colors.O, colors.P, colors.E])
   })
 })

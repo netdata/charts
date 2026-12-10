@@ -444,11 +444,12 @@ export default (sdk, chart) => {
 
         if (isBarType(chartType)) {
           const [barMin, barMax] = getBarValueRange(self, chartType, dataMin, dataMax)
-          return withLevels(
+          const [low, high] = withLevels(
             rangeMin == null ? barMin : rangeMin,
             rangeMax == null ? barMax : rangeMax,
             [rangeMin, rangeMax]
           )
+          return expandDegenerate(low, high)
         }
 
         let min
@@ -1606,7 +1607,7 @@ export default (sdk, chart) => {
       event.preventDefault()
 
       if (pinching) {
-        if (event.touches.length < 2) pinching = false
+        if (event.touches.length === 0) pinching = false
         lastTouchEndTime = Date.now()
         return
       }
@@ -1919,7 +1920,7 @@ export default (sdk, chart) => {
         u.setData(u.data, true)
         renderCrosshair()
       }),
-      chart.onAttributeChange("timezone", () => u && u.redraw()),
+      chart.onAttributeChange("timezone", () => u && u.redraw(false, true)),
       chart.onAttributeChange("heatmapBucketUnit", () => u && u.redraw(false, true)),
       chart.onAttributeChange("heatmapCellGap", () => u && u.redraw(false, false)),
       chart.onAttributeChange("heatmapPalette", () => u && u.redraw(false, false)),

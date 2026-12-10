@@ -30,6 +30,8 @@ describe("multiColumnBar plotter", () => {
       dygraph: {
         toDomYCoord: jest.fn(() => 100),
         getColors: jest.fn(() => ["#ff0000", "#00ff00"]),
+        getLabels: () => ["time", "a", "b"],
+        getArea: () => ({ w: 300, h: 100 }),
       },
     }
   })
@@ -138,5 +140,59 @@ describe("multiColumnBar plotter", () => {
     // bar_width = floor(2/3 * 50) = 33, per series = 33
     expect(xPos).toBeLessThan(100)
     expect(xPos + barWidth / 2).toBeCloseTo(100, 0)
+  })
+})
+
+describe("multiColumnBar plotter with real series layouts", () => {
+  const makeRecorders = () => {
+    const rects = []
+    const ctx = {
+      fillRect: (...args) => rects.push(args),
+      strokeRect: () => {},
+    }
+    return { ctx, rects }
+  }
+
+  const makeDygraph = labels => ({
+    toDomYCoord: () => 100,
+    getColors: () => labels.slice(1).map(() => "#ff0000"),
+    getLabels: () => labels,
+    getArea: () => ({ w: 300, h: 100 }),
+  })
+
+  it("draws a single data row without throwing", () => {
+    const { ctx, rects } = makeRecorders()
+    const plotter = {
+      seriesIndex: 0,
+      drawingContext: ctx,
+      allSeriesPoints: [[{ canvasx: 50, canvasy: 20 }], [{ canvasx: 50, canvasy: 30 }]],
+      dygraph: makeDygraph(["time", "a", "b"]),
+    }
+
+    expect(() => multiColumnBarPlotter()(plotter)).not.toThrow()
+    expect(rects).toHaveLength(2)
+    rects.forEach(([x, , width]) => {
+      expect(Number.isFinite(x)).toBe(true)
+      expect(Number.isFinite(width)).toBe(true)
+    })
+  })
+
+  it("sizes bars only across real dimension series", () => {
+    const { ctx, rects } = makeRecorders()
+    const points = y => [
+      { canvasx: 10, canvasy: y },
+      { canvasx: 40, canvasy: y },
+    ]
+    const plotter = {
+      seriesIndex: 0,
+      drawingContext: ctx,
+      allSeriesPoints: [points(10), points(20), points(30), points(40), points(50)],
+      dygraph: makeDygraph(["time", "a", "b", "c", "ANOMALY_RATE", "ANNOTATIONS"]),
+    }
+
+    multiColumnBarPlotter()(plotter)
+
+    expect(rects).toHaveLength(6)
+    expect(rects[0][2]).toBe(Math.floor((2.0 / 3) * 30) / 3)
   })
 })

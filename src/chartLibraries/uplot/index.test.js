@@ -229,6 +229,31 @@ describe("uplotChart", () => {
     document.body.removeChild(element)
   })
 
+  it("recalculates the x-axis labels when the timezone changes", async () => {
+    const { sdk, chart } = makeTestChart({ attributes: { loaded: true, chartType: "line" } })
+    withLoadedPayload(chart)
+
+    const instance = uplotChart(sdk, chart)
+    const element = document.createElement("div")
+    element.style.width = "800px"
+    element.style.height = "300px"
+    document.body.appendChild(element)
+    instance.mount(element)
+    await Promise.resolve()
+    await Promise.resolve()
+
+    const u = instance.getUPlot()
+    const before = [...u.axes[0]._values]
+    chart.updateAttribute("timezone", "Pacific/Kiritimati")
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(u.axes[0]._values).not.toEqual(before)
+
+    instance.unmount()
+    document.body.removeChild(element)
+  })
+
   it("reacts to staticValueRange, timezone and units changes without throwing", () => {
     const { sdk, chart } = makeTestChart({ attributes: { loaded: true, chartType: "line" } })
     withLoadedPayload(chart)
@@ -4161,9 +4186,9 @@ describe("uplotChart stacked value range", () => {
 })
 
 describe("uplotChart degenerate value range (dygraph parity)", () => {
-  const mountConstant = async value => {
+  const mountConstant = async (value, chartType = "line") => {
     const { sdk, chart } = makeTestChart({
-      attributes: { loaded: true, chartType: "line", min: value, max: value },
+      attributes: { loaded: true, chartType, min: value, max: value },
     })
     chart.getPayload = () => ({
       data: [
@@ -4213,6 +4238,18 @@ describe("uplotChart degenerate value range (dygraph parity)", () => {
 
     teardown()
   })
+
+  it.each(["multiBar", "stackedBar"])(
+    "gives an all-zero %s series a plottable range",
+    async chartType => {
+      const { u, teardown } = await mountConstant(0, chartType)
+
+      expect(u.scales.y.max).toBeGreaterThan(u.scales.y.min)
+      expect(Number.isFinite(u.valToPos(0, "y"))).toBe(true)
+
+      teardown()
+    }
+  )
 })
 
 describe("uplotChart auto y-range source (dygraph parity)", () => {
@@ -4731,6 +4768,30 @@ describe("uplotChart interaction hygiene (dygraph parity)", () => {
     await Promise.resolve()
 
     expect(u.scales.x.max - u.scales.x.min).toBeLessThan(span)
+
+    u.over.dispatchEvent(touchEventWith("touchend", []))
+    teardown()
+  })
+
+  it("does not pan with the remaining finger after one finger lifts from a pinch", async () => {
+    const { u, teardown } = await mountInteractive({ before: 1617946860 + 600 })
+
+    u.over.dispatchEvent(touchEventWith("touchstart", [300, 500]))
+    u.over.dispatchEvent(touchEventWith("touchmove", [200, 600]))
+    await Promise.resolve()
+    await Promise.resolve()
+    const pinched = [u.scales.x.min, u.scales.x.max]
+
+    const lift = touchEventWith("touchend", [])
+    lift.touches = [{ clientX: 600, clientY: 100, pageX: 600, pageY: 100 }]
+    u.over.dispatchEvent(lift)
+    const move = touchEventWith("touchmove", [])
+    move.touches = [{ clientX: 100, clientY: 100, pageX: 100, pageY: 100 }]
+    u.over.dispatchEvent(move)
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect([u.scales.x.min, u.scales.x.max]).toEqual(pinched)
 
     u.over.dispatchEvent(touchEventWith("touchend", []))
     teardown()
