@@ -610,6 +610,34 @@ describe("uplotChart", () => {
     document.body.removeChild(element)
   })
 
+  it("skips a redraw still queued when the chart is destroyed", async () => {
+    const { sdk, chart } = makeTestChart({ attributes: { loaded: true, chartType: "line" } })
+    withLoadedPayload(chart)
+
+    const instance = uplotChart(sdk, chart)
+    const element = document.createElement("div")
+    element.style.width = "800px"
+    element.style.height = "300px"
+    document.body.appendChild(element)
+    instance.mount(element)
+    await Promise.resolve()
+    await Promise.resolve()
+
+    const errors = []
+    const onError = event => errors.push(event.error)
+    window.addEventListener("error", onError)
+
+    chart.updateAttribute("timezone", "Pacific/Kiritimati")
+    instance.unmount()
+    chart.destroy()
+    await Promise.resolve()
+    await Promise.resolve()
+
+    window.removeEventListener("error", onError)
+    document.body.removeChild(element)
+    expect(errors).toEqual([])
+  })
+
   it("unmounts and destroys the uPlot instance cleanly", () => {
     const { sdk, chart } = makeTestChart({ attributes: { loaded: true, chartType: "line" } })
     withLoadedPayload(chart)

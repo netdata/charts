@@ -560,7 +560,7 @@ export default (sdk, chart) => {
             ticks: { show: false },
             size: () => getVerticalBudget().xAxisSize,
             values: (self, splits, axisIdx, space, incr) => {
-              if (getVerticalBudget().xAxisSize <= 0) return []
+              if (self !== u || getVerticalBudget().xAxisSize <= 0) return []
 
               const timeStyle = resolveXAxisTimeStyle(
                 chart.getAttribute("xAxisTimeStyle"),
