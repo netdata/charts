@@ -34,7 +34,7 @@ export default chart => {
     const groupByLabel = selectedLabels.map(sel => sel.value)
 
     let groupBy = selected.reduce((h, sel) => {
-      if (!allowedGroupByValues[sel.value]) return h
+      if (sel.isLabel || !allowedGroupByValues[sel.value]) return h
       h.push(sel.value)
       return h
     }, [])
@@ -81,7 +81,7 @@ export default chart => {
     const groupByLabel = selectedLabels.map(sel => sel.value)
 
     let groupBy = selected.reduce((h, sel) => {
-      if (!allowedGroupByValues[sel.value]) return h
+      if (sel.isLabel || !allowedGroupByValues[sel.value]) return h
       h.push(sel.value)
       return h
     }, [])
@@ -188,7 +188,10 @@ export default chart => {
     )
 
     const nodesHaveChanges = !deepEqual(selectedNodes, chart.getAttribute("selectedNodes"))
-    if (nodesHaveChanges) chart.updateAttributes({ selectedNodes: selectedNodes, processing: true })
+    if (nodesHaveChanges) {
+      chart.updateAttributes({ selectedNodes: selectedNodes, processing: true })
+      chart.updateAttribute("firstEntry", null)
+    }
 
     const instancesHaveChanges = !deepEqual(
       selectedInstances,

@@ -88,6 +88,48 @@ describe("dimension value cache", () => {
     expect(cache.get("mid", "volume", { period: "window" })).toBe(12)
   })
 
+  it("computes absolute stats for negative dimensions regardless of which stat is asked first", async () => {
+    const chart = await loadChart(
+      makePayload(
+        ["a"],
+        [
+          [1000, value(-10)],
+          [2000, value(-20)],
+        ]
+      )
+    )
+    chart.updateAttribute("abs", true)
+    const keys = ["min", "avg", "max"]
+    const read = order => {
+      const cache = createDimensionValueCache(chart, { period: "window" })
+      return order.map(key => cache.get("a", key, { period: "window" }))
+    }
+
+    const arpFirst = read(["arp", ...keys])
+
+    expect(arpFirst.slice(1)).toEqual(read(keys))
+    expect(arpFirst.slice(1)).toEqual([10, 15, 20])
+  })
+
+  it("sorts dimensions without a value after those with one, whatever their sign", async () => {
+    const chart = await loadChart(
+      makePayload(["a", "b", "c"], [[1000, value(-5), value(5), value(1)]])
+    )
+    chart.updateAttribute("abs", false)
+    const valueCache = createDimensionValueCache(chart, { period: "window" })
+    const sortingFn = makeNumberSortingFn(chart, {
+      key: "avg",
+      period: "window",
+      valueCache,
+      appliesTo: (_, id) => id !== "b",
+    })
+    const rows = ["b", "a", "c"].map(id => ({ original: id }))
+
+    rows.sort(sortingFn)
+
+    expect(rows.map(row => row.original)).toEqual(["a", "c", "b"])
+  })
+
   it("returns no value for a hidden dimension instead of another dimension's value", async () => {
     const chart = await loadChart(
       makePayload(

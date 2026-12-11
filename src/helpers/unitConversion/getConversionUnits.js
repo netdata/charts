@@ -3,6 +3,7 @@ import conversableUnits, {
   keys as conversableKeys,
 } from "@/helpers/units/conversableUnits"
 import { shouldUseExponential } from "@/helpers/formatNumber"
+import scalableUnits from "@/helpers/units/scalableUnits"
 import convert, {
   getScales,
   getUnitConfig,
@@ -11,12 +12,17 @@ import convert, {
   unitLabelModes,
 } from "@/helpers/units"
 
-const selfOrExponent = (u, scaleByKey) => {
-  const exponent = getExponent(u)
+const selfOrExponent = (u, scaleByKey, exponent = getExponent(u)) => {
   if (!exponent) return scaleByKey[u] || 1
 
-  return Math.pow(scaleByKey[u], exponent)
+  return Math.pow(scaleByKey[u] || 1, exponent)
 }
+
+const getSourceScale = (config, scaleByKey) =>
+  selfOrExponent(config.prefix_symbol, scaleByKey, config.exponent) *
+  (config.source_chronos
+    ? selfOrExponent(config.source_chronos, scalableUnits.chronos, config.exponent)
+    : 1)
 
 const precisionSoftMax = 5
 const precisionHardMax = 10
@@ -53,9 +59,9 @@ const getCandidateFractionDigits = (chart, [method, divider], min, max, maxDecim
   return Math.min(fractionDigits, maxDecimals)
 }
 
-const makeScalableCandidate = (scale, scaleByKey, prefixScale, base) => [
+const makeScalableCandidate = (scale, scaleByKey, prefixScale, base, exponent) => [
   "adjust",
-  value => (value * prefixScale) / selfOrExponent(scale, scaleByKey),
+  value => (value * prefixScale) / selfOrExponent(scale, scaleByKey, exponent),
   scale === "1" ? "" : scale,
   base,
 ]
@@ -81,20 +87,21 @@ const scalable = (chart, units, min, max, desiredUnits, maxDecimals) => {
 
   const config = getUnitConfig(units)
   const base = config.base_unit ?? config.print_symbol ?? units
-  const prefix = config.prefix_symbol
-  const prefixScale = selfOrExponent(prefix, scaleByKey)
+  const prefixScale = getSourceScale(config, scaleByKey)
 
   if (scaleKeys.includes(desiredUnits))
-    return makeScalableCandidate(desiredUnits, scaleByKey, prefixScale, base)
+    return makeScalableCandidate(desiredUnits, scaleByKey, prefixScale, base, config.exponent)
 
   const delta = getRangeDelta(min, max) * prefixScale
   if (delta === 0) return ["original"]
 
-  const scale = [...scaleKeys].reverse().find(scale => delta >= selfOrExponent(scale, scaleByKey))
+  const scale = [...scaleKeys]
+    .reverse()
+    .find(scale => delta >= selfOrExponent(scale, scaleByKey, config.exponent))
   const scaleIndex = Math.max(scaleKeys.indexOf(scale), 0)
   const candidateKeys = scaleKeys.slice(0, scaleIndex + 1).reverse()
   const candidates = candidateKeys.map(scale =>
-    makeScalableCandidate(scale, scaleByKey, prefixScale, base)
+    makeScalableCandidate(scale, scaleByKey, prefixScale, base, config.exponent)
   )
 
   return choosePrecisionCandidate(chart, candidates, min, max, maxDecimals)
@@ -182,9 +189,9 @@ const getUnprefixedCandidate = unit => {
   const [, scaleByKey] = getScales(unit)
   const config = getUnitConfig(unit)
   const base = config.base_unit ?? config.print_symbol ?? unit
-  const sourceScale = selfOrExponent(config.prefix_symbol, scaleByKey)
+  const sourceScale = getSourceScale(config, scaleByKey)
 
-  return makeScalableCandidate("1", scaleByKey, sourceScale, base)
+  return makeScalableCandidate("1", scaleByKey, sourceScale, base, config.exponent)
 }
 
 export const getConversionAttributes = (

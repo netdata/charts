@@ -72,6 +72,19 @@ describe("unitConversion", () => {
     expect(chart.getAttribute("max")).toBe(100)
   })
 
+  it("falls back to the data bounds for a missing static bound", async () => {
+    await loadPayload(chart, bytesRawPayload)
+    chart.updateAttribute("staticValueRange", [0, null])
+
+    unitConversion(chart)
+
+    chart.trigger("yAxisChange")
+
+    expect(chart.getAttribute("unitsConversionPrefix")).toEqual(["Gi"])
+    expect(chart.getAttribute("min")).toBe(0)
+    expect(chart.getAttribute("max")).toBe(2 * 1024 ** 3)
+  })
+
   it("updates conversion when visible dimensions change", async () => {
     await loadPayload(chart, bytesRawPayload)
 

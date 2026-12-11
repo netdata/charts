@@ -26,7 +26,8 @@ const toRect = node => ({
 
 export const layoutTreemap = (root, focusPath, { width, height }) => {
   const focus = findGroup(root, focusPath) || root
-  if (!(width > 0) || !(height > 0)) return { focus, groups: [], leaves: [] }
+  if (!(width > 0) || !(height > 0) || !focus.children.length)
+    return { focus, groups: [], leaves: [] }
 
   const nodes = hierarchy(focus, data => (data.leaf ? null : data.children)).count()
 

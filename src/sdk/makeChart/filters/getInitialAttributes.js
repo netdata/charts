@@ -10,5 +10,6 @@ export default chart => {
     aggregationMethod,
     selectedDimensions: getDimensions(chart),
     initializedFilters: !!dimensionIds?.length,
+    firstEntry: null,
   }
 }

@@ -5,16 +5,21 @@ export default () => plotter => {
 
   const g = plotter.dygraph
   const ctx = plotter.drawingContext
-  const sets = plotter.allSeriesPoints
+  const labels = g.getLabels()
+  const sets = plotter.allSeriesPoints.filter(
+    (_, index) => labels[index + 1] !== "ANOMALY_RATE" && labels[index + 1] !== "ANNOTATIONS"
+  )
   const y_bottom = g.toDomYCoord(0)
 
   let min_sep = Infinity
   sets.forEach(points => {
+    if (points.length < 2) return
+
     const sep = points[1].canvasx - points[0].canvasx
     if (sep < min_sep) min_sep = sep
   })
 
-  const bar_width = Math.floor((2.0 / 3) * min_sep)
+  const bar_width = Math.floor((2.0 / 3) * (Number.isFinite(min_sep) ? min_sep : g.getArea().w))
 
   const fillColors = g.getColors()
   const strokeColors = g.getColors().map(color => darkenColor(color))

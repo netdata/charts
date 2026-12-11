@@ -3,6 +3,7 @@ import { withAlpha } from "@/chartLibraries/helpers/color"
 import { dragGetX_ } from "dygraphs/src/dygraph-utils"
 
 export default chartUI => {
+  let documentMouseupArgs
   let startX
   let endX
 
@@ -14,7 +15,11 @@ export default chartUI => {
     endX = -1
 
     chartUI.on("mousemove", mousemove).on("mouseup", mouseup)
+    document.addEventListener("mouseup", documentMouseup)
+    documentMouseupArgs = [g, context]
   }
+
+  const documentMouseup = event => mouseup(event, ...documentMouseupArgs)
 
   const mousemove = (event, g, context) => {
     if (!context.isZooming) return
@@ -29,7 +34,7 @@ export default chartUI => {
       height: area.h,
     }
 
-    if (event.pageX < areaRect.left || event.pageX > areaRect.left + areaRect.width) return
+    if (event.clientX < areaRect.left || event.clientX > areaRect.left + areaRect.width) return
 
     context.zoomMoved = true
     context.dragEndX = dragGetX_(event, context)
@@ -64,6 +69,7 @@ export default chartUI => {
       chartUI.chart.trigger("highlightEnd", range)
     }
 
+    document.removeEventListener("mouseup", documentMouseup)
     chartUI.off("mousemove", mousemove)
     chartUI.off("mouseup", mouseup)
   }

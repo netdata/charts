@@ -56,6 +56,28 @@ describe("per-dimension custom colors", () => {
   })
 })
 
+describe("memoised colors across charts", () => {
+  it("a re-created chart gives new dimensions colors not used by its memoised ones", () => {
+    const { chart, sdk } = makeTestChart()
+    chart.destroy()
+
+    const first = sdk.makeChart({ attributes: { id: "system.cpu", colors: [] } })
+    sdk.appendChild(first)
+    first.selectDimensionColor("a")
+    first.selectDimensionColor("b")
+    first.destroy()
+
+    const recreated = sdk.makeChart({ attributes: { id: "system.cpu", colors: [] } })
+    sdk.appendChild(recreated)
+
+    const a = recreated.selectDimensionColor("a")
+    const b = recreated.selectDimensionColor("b")
+    const c = recreated.selectDimensionColor("c")
+
+    expect(new Set([a, b, c]).size).toBe(3)
+  })
+})
+
 describe("colorOverrides", () => {
   it("without overrides, colors and palette slots are unchanged", () => {
     const { sdk, chart } = makeTestChart({ attributes: { colors: { a: "#111111" } } })

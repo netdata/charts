@@ -106,14 +106,15 @@ export default (sdk, chart) => {
 
     const values = dimensionIds
       .map(id => {
+        const name = chart.getDimensionName(id)
         const signedValue = chart.getDimensionValue(id, index, { abs: false })
 
         return {
-          label: shortForLength(id, 30),
+          label: shortForLength(name, 30),
           value: Math.abs(signedValue),
           signedValue,
           color: chart.selectDimensionColor(id),
-          caption: id,
+          caption: name,
           id,
         }
       })

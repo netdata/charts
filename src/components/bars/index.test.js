@@ -92,6 +92,36 @@ describe("BarsChart", () => {
     expect(screen.getByText("Info")).toBeInTheDocument()
   })
 
+  describe("hovered row", () => {
+    const hoveredIndex = async closestRow => {
+      const { chart } = makeTestChart({
+        attributes: { chartLibrary: "bars", designFlavour: "default" },
+      })
+      chart.doneFetch(payload)
+      await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+      const indexes = []
+      const onHoverSortDimensions = chart.onHoverSortDimensions
+      chart.onHoverSortDimensions = (index, ...rest) => {
+        indexes.push(index)
+        return onHoverSortDimensions(index, ...rest)
+      }
+      chart.getClosestRow = () => closestRow
+      chart.updateAttribute("hoverX", [chart.getPayload().all[0][0], null])
+      renderWithChart(<BarsChart />, { chart })
+      return { indexes, last: chart.getPayload().data.length - 1 }
+    }
+
+    it("uses row 0 when it is the closest row", async () => {
+      const { indexes } = await hoveredIndex(0)
+      expect(indexes[indexes.length - 1]).toBe(0)
+    })
+
+    it("falls back to the last row for a negative closest row", async () => {
+      const { indexes, last } = await hoveredIndex(-1)
+      expect(indexes[indexes.length - 1]).toBe(last)
+    })
+  })
+
   describe("modern", () => {
     it("orders the bars like the default bars, without the grid header", async () => {
       const chart = await renderBars({ designFlavour: "modern" })

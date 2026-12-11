@@ -2217,6 +2217,17 @@ import * as d3 from "d3"
   // ------------------------------------------------------------------------------------------------
 
   var _setupData = function () {
+    var content = this.options.data.content
+    if (
+      this.groupedContent &&
+      content.length === this.groupedContent.length &&
+      content.every(function (item, i) {
+        return item === this.groupedContent[i]
+      }, this)
+    ) {
+      this.options.data.content = this.sourceContent
+    }
+    this.sourceContent = this.options.data.content
     this.options.data.content = math.sortPieData(this)
     if (this.options.data.smallSegmentGrouping.enabled) {
       this.options.data.content = helpers.applySmallSegmentGrouping(
@@ -2224,6 +2235,7 @@ import * as d3 from "d3"
         this.options.data.smallSegmentGrouping
       )
     }
+    this.groupedContent = this.options.data.content.slice()
 
     this.options.colors = helpers.initSegmentColors(this)
     this.totalSize = math.getTotalPieSize(this.options.data.content)

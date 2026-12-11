@@ -157,7 +157,7 @@ export default sdk => {
     .on("moveX", chart => {
       toggleRender(chart.getAttribute("after") < 0 && !isRenderingPaused(chart))
 
-      chart.getApplicableNodes({ syncPanning: true }).forEach(node => {
+      chart.getApplicableNodes({ syncPanning: true }, { inherit: true }).forEach(node => {
         node.setAttributes({ viewUpdateEvery: 0, updateEvery: 0, fetchStartedAt: 0 })
         autofetchIfActive(node)
       })

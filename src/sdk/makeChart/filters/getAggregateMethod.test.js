@@ -1,3 +1,4 @@
+import { makeTestChart } from "@jest/testUtilities"
 import getAggregateMethod from "./getAggregateMethod"
 
 describe("getAggregateMethod", () => {
@@ -81,5 +82,17 @@ describe("getAggregateMethod", () => {
 
     const result = getAggregateMethod(mockChart)
     expect(result).toBe("avg")
+  })
+
+  it("handles array units on a real chart", () => {
+    const { chart } = makeTestChart({ attributes: { units: [""] } })
+
+    expect(getAggregateMethod(chart)).toBe("avg")
+
+    chart.updateAttribute("units", ["", "%"])
+    expect(getAggregateMethod(chart)).toBe("avg")
+
+    chart.updateAttribute("units", ["state"])
+    expect(getAggregateMethod(chart)).toBe("sum")
   })
 })

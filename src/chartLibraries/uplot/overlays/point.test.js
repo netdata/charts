@@ -25,11 +25,11 @@ const withLoadedPayload = chart => {
 
 const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve))
 
-const mountUplot = async overlays => {
+const mountUplot = async (overlays, chartType = "line") => {
   const { sdk, chart } = makeTestChart({
     attributes: {
       loaded: true,
-      chartType: "line",
+      chartType,
       chartLibrary: "uplot",
       after,
       before,
@@ -78,6 +78,28 @@ describe("uplot point overlay", () => {
     strokeSpy.mockRestore()
     teardown()
   })
+
+  it.each(["stacked", "stackedBar"])(
+    "places %s markers at the cumulative stack ends",
+    async chartType => {
+      const { instance, teardown } = await mountUplot(
+        { "point-1": { type: "point", row: 1 } },
+        chartType
+      )
+
+      const u = instance.getUPlot()
+      u.ctx.__clearEvents()
+
+      point(instance, "point-1")
+
+      const { top } = instance.getPlotArea()
+      const ends = [12 + 18 + 28, 18 + 28, 28]
+      const arcs = u.ctx.__getEvents().filter(({ type }) => type === "arc")
+      expect(arcs.map(({ props }) => props.y)).toEqual(ends.map(end => top + u.valToPos(end, "y")))
+
+      teardown()
+    }
+  )
 
   it("draws a marker per visible dimension at the configured row", async () => {
     const { instance, teardown } = await mountUplot({ "point-1": { type: "point", row: 1 } })

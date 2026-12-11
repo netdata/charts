@@ -5,10 +5,9 @@ const getValueOrZero = (obj, attr) => (obj ? obj?.[attr] || 0 : 0)
 const getMetricsCount = obj => {
   if (!obj) return "-"
 
-  return (
-    getValueOrZero(obj, "qr") +
-    getValueOrZero(obj, "qr") / (getValueOrZero(obj, "ex") + getValueOrZero(obj, "sl"))
-  )
+  const total = getValueOrZero(obj, "ex") + getValueOrZero(obj, "sl")
+
+  return getValueOrZero(obj, "qr") + (total ? getValueOrZero(obj, "qr") / total : 0)
 }
 
 const getAlertsCount = obj => {

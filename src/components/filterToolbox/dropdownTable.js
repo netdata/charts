@@ -6,7 +6,7 @@ import deepEqual from "@/helpers/deepEqual"
 import Label from "./label"
 import { matchesRowLabel } from "./utils"
 import Totals from "./totals"
-import ModernDropdown from "./modern/dropdown"
+import ModernDropdown, { getSelectedIds } from "./modern/dropdown"
 import usePrefersReducedMotion from "@/components/helpers/usePrefersReducedMotion"
 
 const Container = styled(Flex)`
@@ -64,7 +64,10 @@ const Dropdown = ({
     setRowSelection(prev => (deepEqual(prev, newSelections) ? prev : newSelections))
   }, [])
 
-  const hasChanges = useMemo(() => !!newValues && deepEqual(value, newValues), [newValues])
+  const hasChanges = useMemo(
+    () => !!newValues && !deepEqual(getSelectedIds(value), getSelectedIds(newValues)),
+    [value, newValues]
+  )
   const newValuesCount = useMemo(
     () => (!newValues?.length ? 0 : filterSelectedCount(newValues).length),
     [newValues]

@@ -48,7 +48,12 @@ export const makeNumberSortingFn =
     const aValue = valueOf(aId)
     const bValue = valueOf(bId)
 
-    const result = aValue - bValue
+    const aMissing = !isFinite(aValue) || aValue === null
+    const bMissing = !isFinite(bValue) || bValue === null
+
+    if (aMissing !== bMissing) return aMissing ? 1 : -1
+
+    const result = aMissing ? 0 : aValue - bValue
 
     if (!result || isNaN(result))
       return aId.localeCompare(bId, undefined, {

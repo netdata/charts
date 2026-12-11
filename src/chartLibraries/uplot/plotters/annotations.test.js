@@ -1,5 +1,6 @@
 import { makeTestChart } from "@jest/testUtilities"
 import uplotChart from "../index"
+import { colors } from "@/helpers/annotations"
 import makeAnnotations from "./annotations"
 
 const after = 1617946860
@@ -133,6 +134,47 @@ describe("uplot annotations strip draw hook", () => {
     expect(fillSpy).not.toHaveBeenCalled()
 
     fillSpy.mockRestore()
+    teardown()
+  })
+
+  it("draws the empty-data strip after the partial and overflow strips", () => {
+    const { chart, instance, teardown } = mountUplot()
+    const u = instance.getUPlot()
+    const payload = chart.getPayload()
+    chart.getPayload = () => ({
+      ...payload,
+      all: payload.data.map(row => [row[0], { pa: 7 }, { pa: 0 }, { pa: 0 }]),
+    })
+
+    const styles = []
+    Object.defineProperty(u.ctx, "fillStyle", {
+      configurable: true,
+      get: () => "",
+      set: value => {
+        styles.push(value)
+      },
+    })
+
+    makeAnnotations(instance)(u)
+
+    expect(styles.slice(0, 3)).toEqual([colors.O, colors.P, colors.E])
+
+    delete u.ctx.fillStyle
+    teardown()
+  })
+
+  it("clips the strips to the plot area", () => {
+    const { instance, teardown } = mountUplot()
+    const u = instance.getUPlot()
+    u.ctx.__clearEvents()
+
+    makeAnnotations(instance)(u)
+
+    const events = u.ctx.__getEvents()
+    expect(events.filter(({ type }) => type === "clip")).toHaveLength(1)
+    const { x, y, width, height } = events.find(({ type }) => type === "rect").props
+    expect([x, y, width, height]).toEqual([u.bbox.left, u.bbox.top, u.bbox.width, u.bbox.height])
+
     teardown()
   })
 })

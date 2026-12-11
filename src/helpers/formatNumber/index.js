@@ -7,7 +7,14 @@ const formatExponential = value =>
     .replace(/(\.\d*?)0+e/, "$1e")
     .replace(/\.e/, "e")
 
-const getNumberFormatter = (locale, minimumFractionDigits, maximumFractionDigits) => {
+const maxFractionDigits = 20
+
+const clampFractionDigits = digits =>
+  typeof digits === "number" && !isNaN(digits) ? Math.min(digits, maxFractionDigits) : digits
+
+const getNumberFormatter = (locale, minDigits, maxDigits) => {
+  const minimumFractionDigits = clampFractionDigits(minDigits)
+  const maximumFractionDigits = clampFractionDigits(maxDigits)
   const key = JSON.stringify([locale, minimumFractionDigits, maximumFractionDigits], (_, value) =>
     typeof value === "undefined" ? "__undefined__" : value
   )
@@ -16,6 +23,7 @@ const getNumberFormatter = (locale, minimumFractionDigits, maximumFractionDigits
 
   const formatter = Intl.NumberFormat(locale || undefined, {
     useGrouping: true,
+    signDisplay: "negative",
     minimumFractionDigits,
     maximumFractionDigits,
   })

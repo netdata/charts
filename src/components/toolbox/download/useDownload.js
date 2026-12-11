@@ -8,7 +8,16 @@ const formatValue = value => {
   return value
 }
 
-const convertToCSV = data => data.reduce((h, row) => h + row.map(formatValue).join(",") + "\n", "")
+const escapeCsvCell = cell => {
+  const text = String(cell)
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+}
+
+export const convertToCSV = data =>
+  data.reduce((h, row) => h + row.map(formatValue).map(escapeCsvCell).join(",") + "\n", "")
+
+export const getChartFilename = chart =>
+  chart.getAttribute("name") || chart.getAttribute("contextScope").join("-").replace(/\./g, "_")
 
 const labelTexts = {
   time: "timestamp",
@@ -52,7 +61,7 @@ export const useDownloadCsv =
     )
     const link = document.createElement("a")
     link.href = url
-    const filename = `${chart.getAttribute("name") || chart.getAttribute("contextScope").join("-").replace(".", "_")}-${type}.csv`
+    const filename = `${getChartFilename(chart)}-${type}.csv`
     link.setAttribute("download", filename)
     document.body.appendChild(link)
     link.click()
@@ -82,7 +91,7 @@ export const useDownloadImage =
       }
     })
 
-    const filename = `${chart.getAttribute("name") || chart.getAttribute("contextScope").join("-").replace(".", "_")}`
+    const filename = getChartFilename(chart)
 
     try {
       const canvas = await html2canvas(element, {

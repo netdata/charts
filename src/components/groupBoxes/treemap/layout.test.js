@@ -48,6 +48,13 @@ describe("treemap layout", () => {
     })
   })
 
+  it("returns no boxes for an empty tree", () => {
+    const empty = buildBoxTree([], ["label:ns", "label:pod"], {})
+    const layout = layoutTreemap(empty, [], { width: 400, height: 200 })
+    expect(layout.groups).toEqual([])
+    expect(layout.leaves).toEqual([])
+  })
+
   it("hits boxes and group headers", () => {
     const layout = layoutTreemap(root, [], { width: 400, height: 200 })
     const [leaf] = layout.leaves

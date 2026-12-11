@@ -50,6 +50,7 @@ export default (sdk, chart) => {
       element,
       () => {
         reMake()
+        render()
         chartUI.trigger("resize")
       },
       () => chartUI.trigger("resize")
@@ -59,13 +60,15 @@ export default (sdk, chart) => {
       chart.onAttributeChange("hoverX", (hoverX, prevHoverX) => {
         if (easyPie && Boolean(prevHoverX) !== Boolean(hoverX)) {
           if (hoverX) easyPie.disableAnimation()
-          else easyPie.enableAnimation()
         }
 
         render()
       }),
       !loaded && chart.onceAttributeChange("loaded", render),
-      chart.onAttributeChange("theme", reMake),
+      chart.onAttributeChange("theme", () => {
+        reMake()
+        render()
+      }),
       chart.onAttributeChange("colorOverrides", () => {
         reMake()
         render()
@@ -135,7 +138,7 @@ export default (sdk, chart) => {
     if (resizeObserver) resizeObserver()
 
     if (easyPie) {
-      easyPie.renderer.clear()
+      easyPie.destroy()
       easyPie = null
     }
 

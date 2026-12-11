@@ -6,11 +6,11 @@ import conversableUnits, {
 } from "./conversableUnits"
 import scalableUnits, { keys } from "./scalableUnits"
 
-export const unitsMissing = u => {
-  const alias = allUnits.aliases[u] || u
+const own = (table, key) => (Object.hasOwn(table, key) ? table[key] : undefined)
 
-  return typeof allUnits.units[alias] === "undefined"
-}
+const aliasOf = u => own(allUnits.aliases, u) || u
+
+export const unitsMissing = u => typeof own(allUnits.units, aliasOf(u)) === "undefined"
 
 export const isRateUnit = unit => typeof unit === "string" && unit.endsWith("/s")
 
@@ -19,10 +19,10 @@ export const stripRateUnit = unit => (isRateUnit(unit) ? unit.slice(0, -2) : uni
 const unitOrEmpty = u => (u === null || typeof u === "undefined" ? "" : u)
 
 export const getUnitConfig = u => {
-  const alias = allUnits.aliases[u] || u
+  const alias = aliasOf(u)
 
   return (
-    allUnits.units[alias] || {
+    own(allUnits.units, alias) || {
       is_scalable: true,
       is_metric: false,
       is_binary: false,
@@ -34,18 +34,18 @@ export const getUnitConfig = u => {
 }
 
 const findCurly = u => {
-  if (allUnits.units[`{${u}}`]) return `{${u}}`
+  if (own(allUnits.units, `{${u}}`)) return `{${u}}`
 
   if (!/\//g.test(u)) return u
 
   const [first, ...last] = u.split("/")
-  if (allUnits.units[`{${first}}/${last.join("/")}`]) return `{${first}}/${last.join("/")}`
-  if (allUnits.units[`${first}/{${last.join("/")}}`]) return `${first}/{${last.join("/")}}`
+  if (own(allUnits.units, `{${first}}/${last.join("/")}`)) return `{${first}}/${last.join("/")}`
+  if (own(allUnits.units, `${first}/{${last.join("/")}}`)) return `${first}/{${last.join("/")}}`
 
   return u
 }
 
-export const getAlias = u => allUnits.aliases[u] || (allUnits.units[u] ? u : findCurly(u))
+export const getAlias = u => own(allUnits.aliases, u) || (own(allUnits.units, u) ? u : findCurly(u))
 
 export const stateUnits = new Set(["{state}", "{status}", "{boolean}"])
 

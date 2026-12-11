@@ -423,4 +423,38 @@ describe("camelizePayload", () => {
     })
     expect(dimensionReads).toBeLessThan(dimensionCount * 3)
   })
+
+  it("skips null values when computing dimension stats", () => {
+    const build = values => ({
+      result: {
+        data: values.map((value, index) => [1000 + index, [value, 0, 0]]),
+        labels: ["time", "cpu"],
+        point: { value: 0, arp: 1, pa: 2 },
+      },
+    })
+
+    expect(camelizePayload(build([50, null, 60])).result.byDimension.cpu).toEqual({
+      min: 50,
+      max: 60,
+    })
+    expect(camelizePayload(build([-50, null, -60])).result.byDimension.cpu).toEqual({
+      min: -60,
+      max: -50,
+    })
+  })
+
+  it("reports null min and max for a dimension that is null in every row", () => {
+    const payload = {
+      result: {
+        data: [
+          [1000, [null, 0, 0]],
+          [1001, [null, 0, 0]],
+        ],
+        labels: ["time", "cpu"],
+        point: { value: 0, arp: 1, pa: 2 },
+      },
+    }
+
+    expect(camelizePayload(payload).result.byDimension.cpu).toEqual({ min: null, max: null })
+  })
 })

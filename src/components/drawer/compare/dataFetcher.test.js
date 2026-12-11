@@ -297,6 +297,28 @@ describe("dataFetcher", () => {
       expect(calls).toBe(customPeriods.length * 2)
     })
 
+    it("keeps an in-flight batch running when the chart refreshes with the same request", async () => {
+      await loadChart(chart)
+      let calls = 0
+      const getChart = chart.getChart
+      const rawMain = await getChart(chart, {})
+      chart.getChart = async () => {
+        calls++
+        await new Promise(resolve => setTimeout(resolve, 5))
+        return makeRawPayload()
+      }
+
+      const first = fetchComparisonData(chart)
+      const refreshed = new Promise(resolve => chart.on("successFetch", resolve))
+      chart.doneFetch(rawMain)
+      await refreshed
+      const second = fetchComparisonData(chart)
+      await Promise.all([first, second])
+
+      expect(first).toBe(second)
+      expect(calls).toBe(customPeriods.length)
+    })
+
     it("includes complete period definitions in batch identity and keeps latest results", async () => {
       await loadChart(chart)
       let calls = 0

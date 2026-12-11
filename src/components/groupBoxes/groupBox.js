@@ -90,23 +90,25 @@ const GroupBox = ({ uiName, dimensions, groupLabel, ...options }) => {
     return () => stopTransitionEffect()
   }, [pointData, startTransitionEffect, stopTransitionEffect, theme, threshold])
 
-  const label = useMemo(() => {
-    if (!hover) return
+  const hoveredId = hover ? dimensions[hover.index] : undefined
 
-    const labels = dimensions[hover.index].split(",")
+  const label = useMemo(() => {
+    if (hoveredId === undefined) return
+
+    const labels = hoveredId.split(",")
     return labels[labels.length - 1]
-  }, [dimensions[hover?.index]])
+  }, [hoveredId])
 
   return (
     <Fragment>
       <canvas data-testid="groupBox" ref={canvasRef} />
-      {hover && (
+      {hover && hoveredId !== undefined && (
         <Popover
           target={hover.target}
           label={label}
           groupLabel={groupLabel}
           data={pointData}
-          id={dimensions[hover.index]}
+          id={hoveredId}
         />
       )}
     </Fragment>

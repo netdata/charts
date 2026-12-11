@@ -9,6 +9,8 @@ import {
   useLoadingColor,
   useChart,
   useAttributeValue,
+  useFilteredNodeIds,
+  useChartError,
   useForceUpdate,
   useEmpty,
   useTitle,
@@ -87,6 +89,49 @@ describe("Chart Provider Selectors", () => {
       )
 
       expect(result.current).toBe(false)
+    })
+  })
+
+  describe("useFilteredNodeIds", () => {
+    it("removes its attribute listeners on unmount", () => {
+      const { chart } = makeTestChart()
+      const onAttributeChange = chart.onAttributeChange
+      let active = 0
+      chart.onAttributeChange = (name, handler) => {
+        active++
+        const off = onAttributeChange(name, handler)
+        return () => {
+          active--
+          off()
+        }
+      }
+
+      const { unmount } = renderHookWithChart(() => useFilteredNodeIds(), { chart })
+      expect(active).toBe(2)
+
+      unmount()
+
+      expect(active).toBe(0)
+    })
+  })
+
+  describe("useChartError", () => {
+    it("reads the error attribute as the source of truth", () => {
+      const { result } = renderHookWithChart(() => useChartError(), {
+        attributes: { error: "boom" },
+      })
+
+      expect(result.current).toBe("boom")
+    })
+
+    it("updates when the error attribute changes", () => {
+      const { result, chart } = renderHookWithChart(() => useChartError(), {
+        attributes: { error: null },
+      })
+
+      act(() => chart.updateAttribute("error", "later"))
+
+      expect(result.current).toBe("later")
     })
   })
 

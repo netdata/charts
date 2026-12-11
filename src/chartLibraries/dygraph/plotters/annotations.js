@@ -44,7 +44,7 @@ export default chartUI => plotter => {
         if (annotation) parts.forEach(a => check(annotation, enums[a]) && valueSet.add(a))
       })
 
-      const values = [...valueSet].sort((a, b) => priorities[a] < priorities[b])
+      const values = [...valueSet].sort((a, b) => priorities[b] - priorities[a])
 
       const { h } = plotter.dygraph.getArea()
 

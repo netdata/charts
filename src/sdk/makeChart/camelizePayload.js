@@ -16,13 +16,14 @@ const transformDataRow = (row, point, labels, statsByIndex, byDimension) => {
       const label = labels[index]
       stats = byDimension[label]
       if (!stats) {
-        stats = { min: Infinity, max: -Infinity }
+        stats = { min: null, max: null }
         byDimension[label] = stats
       }
       statsByIndex[index] = stats
     }
-    if (value <= stats.min) stats.min = value
-    if (value >= stats.max) stats.max = value
+    if (value === null) continue
+    if (stats.min === null || value <= stats.min) stats.min = value
+    if (stats.max === null || value >= stats.max) stats.max = value
   }
 
   values[row.length] = null

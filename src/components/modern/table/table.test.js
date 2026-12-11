@@ -677,6 +677,14 @@ describe("modern table merged labels", () => {
     expect(rows[0].textContent).toContain("lab-cloud-unpaid")
   })
 
+  it("names each merged label separately in the header's full text", async () => {
+    const { container } = await renderTable("modern")
+
+    expect(
+      container.querySelector('[data-table-header-tooltip="Label:device, Node"]')
+    ).not.toBeNull()
+  })
+
   it("sorts by node from the merged header", async () => {
     const { container, user } = await renderTable("modern")
 

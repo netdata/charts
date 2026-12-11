@@ -1088,6 +1088,16 @@ describe("makeDimensions heatmap bucket ordering", () => {
     expect(sorted).toEqual(["memory", "disk", "cpu"])
   })
 
+  it("sorts by the first row when the row index is zero", async () => {
+    const chart = await makeLineChart(["cpu", "memory", "disk"], [
+      [1, 9, 4],
+      [8, 1, 2],
+    ])
+
+    expect(chart.onHoverSortDimensions(0, "valueDesc")).toEqual(["memory", "disk", "cpu"])
+    expect(chart.onHoverSortDimensions(0, "valueAsc")).toEqual(["cpu", "disk", "memory"])
+  })
+
   it("preserves locale-aware name ordering when values are tied", async () => {
     const ids = ["zulu", "alpha-value", "alpha_value", "Éclair", "eclair"]
     const chart = await makeLineChart(ids, [ids.map(() => 1)])
