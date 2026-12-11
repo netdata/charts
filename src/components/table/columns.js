@@ -28,7 +28,7 @@ const emptyArray = []
 
 export const labelColumn = (
   chart,
-  { fallbackExpandKey, partIndex, header = "Name", title, tableCellDrilldown } = {}
+  { fallbackExpandKey, partIndex, header = "Name", title, tableRowDrilldown } = {}
 ) => ({
   id: `label${header || ""}${partIndex || ""}`,
   name: title || header,
@@ -71,7 +71,7 @@ export const labelColumn = (
       >
         <Flex alignItems="center" gap={1} position="relative" width="100%">
           {visible && <Color id={firstId} partIndex={partIndex} height="18px" />}
-          <RowNameAction chart={chart} id={firstId} enabled={tableCellDrilldown}>
+          <RowNameAction chart={chart} id={firstId} enabled={tableRowDrilldown}>
             <Name padding={[0.5, 1.5]} flex id={firstId} fallback="[empty]" partIndex={partIndex} />
           </RowNameAction>
         </Flex>

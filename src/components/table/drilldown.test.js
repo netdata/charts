@@ -50,7 +50,9 @@ describe.each(["modern", "default"])("%s table drilldown", flavour => {
   })
 
   it("opens all charts of the row from its name with pointer or keyboard", async () => {
-    const { chart, clicks, rowClicks, row, user, nodeId } = await renderTable(flavour)
+    const { chart, clicks, rowClicks, row, user, nodeId } = await renderTable(flavour, true, {
+      tableRowDrilldown: true,
+    })
     const button = within(row).getByRole("button", { name: /^Open charts for .*Disk sda/i })
     const expected = [chart, { nodeId, labels: { device: "sda" } }]
 
@@ -61,6 +63,25 @@ describe.each(["modern", "default"])("%s table drilldown", flavour => {
     button.focus()
     await user.keyboard("{Enter}")
     expect(rowClicks).toEqual([expected, expected])
+  })
+
+  it("keeps the name read-only while only the metric drilldown is enabled", async () => {
+    const { rowClicks, row, cell } = await renderTable(flavour)
+
+    expect(within(cell).queryByRole("button", { name: /disk.io.*Disk sda/i })).not.toBeNull()
+    expect(within(row).queryByRole("button", { name: /^Open charts for/i })).toBeNull()
+    expect(rowClicks).toEqual([])
+  })
+
+  it("opens the row from its name without making the metric cells clickable", async () => {
+    const { clicks, rowClicks, row, cell, user } = await renderTable(flavour, false, {
+      tableRowDrilldown: true,
+    })
+
+    expect(within(cell).queryByRole("button")).toBeNull()
+    await user.click(within(row).getByRole("button", { name: /^Open charts for .*Disk sda/i }))
+    expect(rowClicks).toHaveLength(1)
+    expect(clicks).toEqual([])
   })
 
   it("keeps the metric and name read-only when drilldown is disabled", async () => {

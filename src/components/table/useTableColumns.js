@@ -18,6 +18,7 @@ export const useTableColumns = (options = {}) => {
   const contextScope = useAttributeValue("contextScope")
   const isModern = useIsModern()
   const tableCellDrilldown = useAttributeValue("tableCellDrilldown")
+  const tableRowDrilldown = useAttributeValue("tableRowDrilldown")
   const groupByLabelTitles = useAttributeValue("groupByLabelTitles")
   const { period, dimensionIds, groups, labels, contextGroups } = options
 
@@ -29,7 +30,7 @@ export const useTableColumns = (options = {}) => {
       header: uppercase(label),
       title: label.startsWith("label:") ? groupByLabelTitles?.[label.slice(6)] : undefined,
       partIndex: groups.findIndex(gi => gi === label),
-      tableCellDrilldown: tableCellDrilldown && index === 0,
+      tableRowDrilldown: tableRowDrilldown && index === 0,
     }))
 
     const labelColumns = labelOptions.map((labelOption, index) =>
@@ -94,6 +95,7 @@ export const useTableColumns = (options = {}) => {
     contextGroups,
     isModern,
     tableCellDrilldown,
+    tableRowDrilldown,
     groupByLabelTitles,
   ])
 }

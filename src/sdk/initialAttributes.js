@@ -376,6 +376,7 @@ export default {
 
   tableColumns: ["context", "dimension"],
   tableCellDrilldown: false,
+  tableRowDrilldown: false,
 
   bearer: null,
   xNetdataBearer: null,

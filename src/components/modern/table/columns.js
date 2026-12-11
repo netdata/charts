@@ -136,7 +136,7 @@ export const modernLabelColumn = (chart, options = {}) => {
     partIndex,
     withStatus = false,
     mergedLabels = emptyArray,
-    tableCellDrilldown,
+    tableRowDrilldown,
   } = options
   const base = labelColumn(chart, options)
 
@@ -174,7 +174,7 @@ export const modernLabelColumn = (chart, options = {}) => {
           <Flex column width={{ min: "0px" }} flex>
             <Flex alignItems="center" gap={2} position="relative" width="100%">
               {withStatus && <RowStatus ids={ids} />}
-              <RowNameAction chart={chart} id={firstId} enabled={tableCellDrilldown}>
+              <RowNameAction chart={chart} id={firstId} enabled={tableRowDrilldown}>
                 <Name
                   padding={[0.5, 0]}
                   flex
