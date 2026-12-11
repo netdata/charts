@@ -1786,7 +1786,7 @@ export default (sdk, chart) => {
         scales,
         series: empty ? [{}] : getSeries(),
         axes: getAxes(),
-        hooks: {
+        hooks: whileLive({
           setCursor: [setCursor],
           drawClear: [drawOverlays, drawAnomalyShade, afterUnderlay],
           setSelect: [onSetSelect],
@@ -1805,7 +1805,7 @@ export default (sdk, chart) => {
                 drawOverlayLabels,
                 drawCrosshairLayer,
               ],
-        },
+        }),
       },
       empty ? [[0]] : data,
       element
@@ -1815,6 +1815,24 @@ export default (sdk, chart) => {
     renderCrosshair()
 
     detachNavigation = attachNavigation()
+  }
+
+  const whileLive = hooks => {
+    let destroyed = false
+
+    return {
+      ...Object.fromEntries(
+        Object.entries(hooks).map(([name, fns]) => [
+          name,
+          fns.map(fn => (...args) => (destroyed ? undefined : fn(...args))),
+        ])
+      ),
+      destroy: [
+        () => {
+          destroyed = true
+        },
+      ],
+    }
   }
 
   const destroyChart = ({ emitGestureEnd = false } = {}) => {

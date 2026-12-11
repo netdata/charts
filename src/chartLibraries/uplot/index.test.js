@@ -611,7 +611,13 @@ describe("uplotChart", () => {
   })
 
   it("skips a redraw still queued when the chart is destroyed", async () => {
-    const { sdk, chart } = makeTestChart({ attributes: { loaded: true, chartType: "line" } })
+    const { sdk, chart } = makeTestChart({
+      attributes: {
+        loaded: true,
+        chartType: "line",
+        overlays: { highlight: { type: "highlight", range: [1617946860, 1617946870] } },
+      },
+    })
     withLoadedPayload(chart)
 
     const instance = uplotChart(sdk, chart)
