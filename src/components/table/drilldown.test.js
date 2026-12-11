@@ -3,13 +3,32 @@ import { makeTestChart, renderWithChart } from "@jest/testUtilities"
 import tableFixture from "../../../fixtures/table"
 import { TableChart } from "./index"
 
-const renderTable = async (designFlavour, tableCellDrilldown = true, extraAttributes = {}) => {
+const nodeBeforeDevice = id => {
+  const parts = id.split(",")
+  return parts.length === 4 ? [parts[0], parts[2], parts[1], parts[3]].join(",") : id
+}
+
+const groupNodeBeforeDevice = payload => {
+  const dimensions = payload.view.dimensions
+  dimensions.grouped_by = ["dimension", "node", "label:device", "context"]
+  dimensions.ids = dimensions.ids.map(nodeBeforeDevice)
+  dimensions.names = dimensions.names.map(nodeBeforeDevice)
+  payload.result.labels = payload.result.labels.map(nodeBeforeDevice)
+}
+
+const renderTable = async (
+  designFlavour,
+  tableCellDrilldown = true,
+  extraAttributes = {},
+  regroup
+) => {
   const payload = JSON.parse(JSON.stringify(tableFixture[0]))
   const dimensions = payload.view.dimensions
   dimensions.labels = {
     device: dimensions.ids.map(id => [id.split(",")[1]]),
     device_alias: dimensions.ids.map(id => [`Disk ${id.split(",")[1]}`]),
   }
+  regroup?.(payload)
   const { chart, sdk } = makeTestChart({
     mockData: payload,
     attributes: {
@@ -82,6 +101,21 @@ describe.each(["modern", "default"])("%s table drilldown", flavour => {
     await user.click(within(row).getByRole("button", { name: /^Open charts for .*Disk sda/i }))
     expect(rowClicks).toHaveLength(1)
     expect(clicks).toEqual([])
+  })
+
+  it("puts the row action on the label it targets when another column comes first", async () => {
+    const { rowClicks, row, user, nodeId } = await renderTable(
+      flavour,
+      false,
+      { tableRowDrilldown: true },
+      groupNodeBeforeDevice
+    )
+    const button = within(row).getByRole("button", { name: /^Open charts for/i })
+
+    expect(within(button).queryByText("Disk sda")).not.toBeNull()
+    expect(within(button).queryByText("lab-cloud-unpaid")).toBeNull()
+    await user.click(button)
+    expect(rowClicks.map(([, target]) => target)).toEqual([{ nodeId, labels: { device: "sda" } }])
   })
 
   it("keeps the metric and name read-only when drilldown is disabled", async () => {

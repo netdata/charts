@@ -20,17 +20,24 @@ export const useTableColumns = (options = {}) => {
   const tableCellDrilldown = useAttributeValue("tableCellDrilldown")
   const tableRowDrilldown = useAttributeValue("tableRowDrilldown")
   const groupByLabelTitles = useAttributeValue("groupByLabelTitles")
+  const groupByLabelDisplay = useAttributeValue("groupByLabelDisplay")
   const { period, dimensionIds, groups, labels, contextGroups } = options
 
   return useMemo(() => {
     const makeLabelColumn = isModern ? modernLabelColumn : labelColumn
     const makeValueColumn = isModern ? modernValueColumn : valueColumn
 
-    const labelOptions = labels.map((label, index) => ({
+    const rowActionLabel = tableRowDrilldown
+      ? labels.find(
+          label => label.startsWith("label:") && groupByLabelDisplay?.[label.slice(6)]?.length
+        )
+      : undefined
+
+    const labelOptions = labels.map(label => ({
       header: uppercase(label),
       title: label.startsWith("label:") ? groupByLabelTitles?.[label.slice(6)] : undefined,
       partIndex: groups.findIndex(gi => gi === label),
-      tableRowDrilldown: tableRowDrilldown && index === 0,
+      tableRowDrilldown: label === rowActionLabel,
     }))
 
     const labelColumns = labelOptions.map((labelOption, index) =>
@@ -48,6 +55,7 @@ export const useTableColumns = (options = {}) => {
           id: column.id,
           name: column.name,
           partIndex: labelOptions[index + 1].partIndex,
+          tableRowDrilldown: labelOptions[index + 1].tableRowDrilldown,
         })),
       })
 
@@ -97,6 +105,7 @@ export const useTableColumns = (options = {}) => {
     tableCellDrilldown,
     tableRowDrilldown,
     groupByLabelTitles,
+    groupByLabelDisplay,
   ])
 }
 

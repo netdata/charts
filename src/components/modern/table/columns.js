@@ -184,17 +184,18 @@ export const modernLabelColumn = (chart, options = {}) => {
                 />
               </RowNameAction>
             </Flex>
-            {merged.map(({ id, partIndex: mergedIndex }) => (
-              <Name
-                key={id}
-                id={firstId}
-                partIndex={mergedIndex}
-                fallback="[empty]"
-                color="textLite"
-                padding={[0, 0, 0.5, withStatus ? 4 : 0]}
-                data-testid="modernTable-mergedLabel"
-                data-column={id}
-              />
+            {merged.map(({ id, partIndex: mergedIndex, tableRowDrilldown: mergedDrilldown }) => (
+              <RowNameAction key={id} chart={chart} id={firstId} enabled={mergedDrilldown}>
+                <Name
+                  id={firstId}
+                  partIndex={mergedIndex}
+                  fallback="[empty]"
+                  color="textLite"
+                  padding={[0, 0, 0.5, withStatus ? 4 : 0]}
+                  data-testid="modernTable-mergedLabel"
+                  data-column={id}
+                />
+              </RowNameAction>
             ))}
           </Flex>
           {getCanExpand() && (
