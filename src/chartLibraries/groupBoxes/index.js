@@ -36,7 +36,14 @@ export default (sdk, chart) => {
 
     const payload = chart.getPayload()
 
-    if (!payload.data.length) return false
+    if (!payload.data.length) {
+      groupBoxData = initialValue
+      groupBoxRowData = null
+      chartUI.render()
+      chartUI.trigger("groupBoxChanged", groupBoxData)
+      chartUI.trigger("groupBoxRowDataChanged", groupBoxRowData)
+      return false
+    }
 
     groupBoxData = payload
 
@@ -54,7 +61,10 @@ export default (sdk, chart) => {
   const updateGroupBoxRowData = () => {
     const { all } = chart.getPayload()
 
-    if (all.length === 0) return
+    if (all.length === 0) {
+      groupBoxRowData = null
+      return
+    }
 
     const hoverX = chart.getAttribute("hoverX")
     const row = hoverX ? chart.getClosestRow(hoverX[0]) : -1

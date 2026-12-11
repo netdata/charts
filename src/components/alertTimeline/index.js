@@ -73,16 +73,11 @@ const parseTimestamp = timestamp => {
 const AlertTimeline = () => {
   const containerRef = useRef(null)
   const defaultHoverColor = useColor("themeCrosshair")
-  const { chart, hover, helpers, attributes } = useHeadlessChart()
+  const { chart, hover } = useHeadlessChart()
   const { left: plotLeft, width: plotWidth } = usePlotArea()
   const { transitions = [], showCleared = true } =
     chart.getAttribute("overlays")?.alertTransitions || {}
-  const after = attributes.after
-  const before = attributes.before
-  const now = Date.now()
-
-  const viewStart = after < 0 ? now + after * 1000 : after * 1000
-  const viewEnd = before <= 0 ? now : before * 1000
+  const [viewStart, viewEnd] = chart.getDateWindow()
   const viewDuration = viewEnd - viewStart
 
   const getPositionPercent = useCallback(
@@ -107,7 +102,7 @@ const AlertTimeline = () => {
 
     if (endMs < viewStart || startMs > viewEnd) return
 
-    const state = transition.to.toUpperCase()
+    const state = transition.to?.toUpperCase()
     const color = colorMap[state]
 
     if (!color) return
@@ -146,7 +141,7 @@ const AlertTimeline = () => {
       const transition = sortedTransitions[i]
       const transitionMs = parseTimestamp(transition.timestamp)
       if (timestamp >= transitionMs) {
-        const state = transition.to.toUpperCase()
+        const state = transition.to?.toUpperCase()
         if (!showCleared && state === "CLEAR") return defaultHoverColor
         return colorMap[state] || defaultHoverColor
       }

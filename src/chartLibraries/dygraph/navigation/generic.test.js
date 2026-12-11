@@ -1,3 +1,5 @@
+import { makeTestChart } from "@jest/testUtilities"
+import makeRealChartUI from "@/sdk/makeChartUI"
 import genericNavigation from "./generic"
 
 const getHandler = (chartUI, eventName) =>
@@ -183,5 +185,22 @@ describe("generic navigation touch handling", () => {
     touchEnd(endEvent, dygraph, context)
 
     expect(chartUI.chart.updateAttribute).toHaveBeenCalledWith("clickX", [0, null])
+  })
+})
+
+describe("generic navigation modifier release", () => {
+  it("restores the previous navigation when the mouse is released outside the canvas", async () => {
+    const { sdk, chart } = makeTestChart({ attributes: { navigation: "pan" } })
+    const chartUI = makeRealChartUI(sdk, chart)
+    const unregister = genericNavigation(chartUI)
+
+    chartUI.trigger("mousedown", { shiftKey: true })
+    expect(chart.getAttribute("navigation")).toBe("select")
+
+    document.body.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }))
+    await new Promise(resolve => setTimeout(resolve, 0))
+
+    expect(chart.getAttribute("navigation")).toBe("pan")
+    unregister()
   })
 })

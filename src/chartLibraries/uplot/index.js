@@ -444,11 +444,12 @@ export default (sdk, chart) => {
 
         if (isBarType(chartType)) {
           const [barMin, barMax] = getBarValueRange(self, chartType, dataMin, dataMax)
-          return withLevels(
+          const [low, high] = withLevels(
             rangeMin == null ? barMin : rangeMin,
             rangeMax == null ? barMax : rangeMax,
             [rangeMin, rangeMax]
           )
+          return expandDegenerate(low, high)
         }
 
         let min
@@ -559,7 +560,7 @@ export default (sdk, chart) => {
             ticks: { show: false },
             size: () => getVerticalBudget().xAxisSize,
             values: (self, splits, axisIdx, space, incr) => {
-              if (getVerticalBudget().xAxisSize <= 0) return []
+              if (self !== u || getVerticalBudget().xAxisSize <= 0) return []
 
               const timeStyle = resolveXAxisTimeStyle(
                 chart.getAttribute("xAxisTimeStyle"),
@@ -1192,7 +1193,7 @@ export default (sdk, chart) => {
 
   const clearPanState = () =>
     chart
-      .getApplicableNodes({ syncPanning: true })
+      .getApplicableNodes({ syncPanning: true }, { inherit: true })
       .forEach(node => node.updateAttributes({ enabledHover: true, panning: false }))
 
   const clearHighlightState = () =>
@@ -1606,7 +1607,7 @@ export default (sdk, chart) => {
       event.preventDefault()
 
       if (pinching) {
-        if (event.touches.length < 2) pinching = false
+        if (event.touches.length === 0) pinching = false
         lastTouchEndTime = Date.now()
         return
       }
@@ -1785,7 +1786,7 @@ export default (sdk, chart) => {
         scales,
         series: empty ? [{}] : getSeries(),
         axes: getAxes(),
-        hooks: {
+        hooks: whileLive({
           setCursor: [setCursor],
           drawClear: [drawOverlays, drawAnomalyShade, afterUnderlay],
           setSelect: [onSetSelect],
@@ -1804,7 +1805,7 @@ export default (sdk, chart) => {
                 drawOverlayLabels,
                 drawCrosshairLayer,
               ],
-        },
+        }),
       },
       empty ? [[0]] : data,
       element
@@ -1814,6 +1815,24 @@ export default (sdk, chart) => {
     renderCrosshair()
 
     detachNavigation = attachNavigation()
+  }
+
+  const whileLive = hooks => {
+    let destroyed = false
+
+    return {
+      ...Object.fromEntries(
+        Object.entries(hooks).map(([name, fns]) => [
+          name,
+          fns.map(fn => (...args) => (destroyed ? undefined : fn(...args))),
+        ])
+      ),
+      destroy: [
+        () => {
+          destroyed = true
+        },
+      ],
+    }
   }
 
   const destroyChart = ({ emitGestureEnd = false } = {}) => {
@@ -1919,7 +1938,7 @@ export default (sdk, chart) => {
         u.setData(u.data, true)
         renderCrosshair()
       }),
-      chart.onAttributeChange("timezone", () => u && u.redraw()),
+      chart.onAttributeChange("timezone", () => u && u.redraw(false, true)),
       chart.onAttributeChange("heatmapBucketUnit", () => u && u.redraw(false, true)),
       chart.onAttributeChange("heatmapCellGap", () => u && u.redraw(false, false)),
       chart.onAttributeChange("heatmapPalette", () => u && u.redraw(false, false)),

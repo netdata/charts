@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react"
 import "@testing-library/jest-dom"
 import { makeHeatmapPayload, renderWithChart } from "@jest/testUtilities"
-import { Title } from "./withTile"
+import { Title, HeadWrapper } from "./withTile"
 
 const renderTitle = async hideUnits => {
   const { chart } = renderWithChart(<div />)
@@ -39,5 +39,21 @@ describe("tile title", () => {
 
     expect(screen.getByText("Storage change")).toBeInTheDocument()
     expect(screen.queryByText("• [bytes]")).not.toBeInTheDocument()
+  })
+})
+
+describe("tile head wrapper", () => {
+  it.each([399, 400, 401])("renders the filters at %ipx wide", async width => {
+    const { chart } = renderWithChart(<div />, {
+      attributes: { designFlavour: "default", focused: true, hasToolbox: true },
+    })
+    const payload = makeHeatmapPayload(["storage"], [[1024]])
+    chart.doneFetch(payload)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    chart.getUI().getChartWidth = () => width
+
+    renderWithChart(<HeadWrapper />, { chart })
+
+    expect(await screen.findByTestId("chartFilters")).toBeInTheDocument()
   })
 })

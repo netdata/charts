@@ -739,4 +739,21 @@ describe("units helpers", () => {
       expect(stateUnits.has("{boolean}")).toBe(true)
     })
   })
+
+  describe("lookup keys", () => {
+    it.each(["constructor", "toString", "__proto__", "hasOwnProperty"])(
+      "treats %s as an unknown unit",
+      key => {
+        expect(unitsMissing(key)).toBe(true)
+        expect(getAlias(key)).toBe(key)
+        expect(getUnitConfig(key).print_symbol).toBe(key)
+      }
+    )
+
+    it("stays case sensitive", () => {
+      expect(unitsMissing("Bytes")).toBe(true)
+      expect(getUnitConfig("Bytes").print_symbol).toBe("Bytes")
+      expect(getAlias("Bytes")).toBe("Bytes")
+    })
+  })
 })

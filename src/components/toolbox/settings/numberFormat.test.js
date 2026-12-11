@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom"
-import { screen } from "@testing-library/react"
+import { screen, fireEvent } from "@testing-library/react"
 import { renderWithChart } from "@jest/testUtilities"
 import NumberFormat from "./numberFormat"
 
@@ -40,4 +40,20 @@ it("offers Celsius for a Fahrenheit chart", async () => {
   await openScale(user)
 
   expect(screen.getByText("°C")).toBeInTheDocument()
+})
+
+it("clamps decimal places to the declared 0..6 integer range", () => {
+  const { chart } = renderWithChart(<NumberFormat />, {
+    attributes: { units: ["By"], desiredUnits: ["auto"] },
+  })
+  const input = screen.getByRole("spinbutton")
+
+  fireEvent.change(input, { target: { value: "101" } })
+  expect(chart.getAttribute("staticFractionDigits")).toBe(6)
+
+  fireEvent.change(input, { target: { value: "-3" } })
+  expect(chart.getAttribute("staticFractionDigits")).toBe(0)
+
+  fireEvent.change(input, { target: { value: "2.7" } })
+  expect(chart.getAttribute("staticFractionDigits")).toBe(2)
 })

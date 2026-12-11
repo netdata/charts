@@ -15,6 +15,14 @@ const ellipsisInMiddle = (text, length) => {
   return `${prefix}...${suffix}`
 }
 
+const ellipsisToLength = (text, maxLength) => {
+  const kept = Math.max(0, maxLength - 3)
+  const prefixLength = Math.ceil(kept / 2)
+  const suffixLength = Math.floor(kept / 2)
+
+  return `${text.substring(0, prefixLength)}...${text.substring(text.length - suffixLength)}`
+}
+
 const replaceIfNeeded = (text, func, ...args) => {
   if (!text) return ""
 
@@ -44,14 +52,10 @@ export const shortForLength = (string, maxLength = 30) => {
   let round = 0
 
   while (string.length > maxLength) {
-    const next = shorten(string, round)
-    round = round + 1
+    if (round > 2) return ellipsisToLength(string, maxLength)
 
-    if (next === string) {
-      if (round > 3) break
-    } else {
-      string = next
-    }
+    string = shorten(string, round)
+    round = round + 1
   }
 
   return string

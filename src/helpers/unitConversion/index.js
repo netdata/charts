@@ -74,9 +74,10 @@ export default chart => {
   }
 
   const onConvert = (ymin, ymax) => {
-    if (Array.isArray(chart.getAttribute("staticValueRange"))) {
-      const [min, max] = chart.getAttribute("staticValueRange")
-      convert(min, max)
+    const staticValueRange = chart.getAttribute("staticValueRange")
+
+    if (Array.isArray(staticValueRange) && staticValueRange.every(bound => bound !== null)) {
+      convert(...staticValueRange)
       return
     }
 
@@ -95,15 +96,17 @@ export default chart => {
         )
       : { min: Infinity, max: -Infinity }
 
+    const [staticMin, staticMax] = Array.isArray(staticValueRange) ? staticValueRange : []
+
     if (dimMinMax.min === Infinity) {
       if (typeof ymin === "undefined" || typeof ymax === "undefined") return
 
-      convert(ymin, ymax)
+      convert(staticMin ?? ymin, staticMax ?? ymax)
 
       return
     }
 
-    convert(dimMinMax.min, dimMinMax.max)
+    convert(staticMin ?? dimMinMax.min, staticMax ?? dimMinMax.max)
   }
 
   const offVisibleDimensionsChanged = chart.on("visibleDimensionsChanged", () => onConvert())

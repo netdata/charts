@@ -321,6 +321,23 @@ describe("Modern correlate", () => {
       expect(screen.getByRole("button", { name: "Correlation above 75.0%" })).toBeInTheDocument()
     })
 
+    it("keeps the threshold popup open while the results appear", async () => {
+      const { chart, user } = await renderCorrelate()
+      const dataKey = getCorrelationRequest(chart).key
+
+      await user.click(screen.getByRole("button", { name: /^Correlation above/ }))
+      await act(async () => {
+        chart.updateAttribute("correlate.loading", false)
+        chart.updateAttributes({
+          "correlate.data": response([row("app.switches", 0.001, 30, 10)]),
+          "correlate.dataKey": dataKey,
+        })
+      })
+
+      expect(screen.getByTestId("drawer-correlate-summary")).toBeInTheDocument()
+      expect(screen.getByRole("dialog", { name: "Minimum Correlation" })).toBeInTheDocument()
+    })
+
     it("announces the threshold control as a dialog and the aggregation as a menu", async () => {
       const { user } = await renderCorrelate()
       const threshold = screen.getByRole("button", { name: /^Correlation above/ })

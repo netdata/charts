@@ -21,7 +21,7 @@ const Proceeded = ({ defaultValue, uiName, ...rest }) => {
 
   if (chartWidth < 240) return null
 
-  if (!error || !defaultValue) return null
+  if (!error && !defaultValue) return null
 
   return (
     <ProceededContainer {...rest}>

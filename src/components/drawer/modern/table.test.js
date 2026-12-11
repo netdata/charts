@@ -61,6 +61,12 @@ describe("drawer table export", () => {
     expect(getCsvName(chart)).toBe("system_cpu")
   })
 
+  it("replaces every dot of the context in the file name", async () => {
+    const chart = await makeChart({ name: "", contextScope: ["disk.io.read"] })
+
+    expect(getCsvName(chart)).toBe("disk_io_read")
+  })
+
   it("downloads with the name of the file", async () => {
     const chart = await makeChart({ name: "cpu" })
     const downloadCsv = name => () => `${name}.csv`

@@ -117,6 +117,85 @@ describe("easyPieChart", () => {
     instance.unmount()
   })
 
+  it("redraws the ring bar after a theme change", async () => {
+    const chart = await loadChart()
+    const { instance, element } = mountOn(chart)
+    const strokes = () =>
+      element
+        .querySelector("canvas")
+        .getContext("2d")
+        .__getDrawCalls()
+        .filter(call => call.type === "stroke").length
+    const before = strokes()
+
+    chart.updateAttribute("theme", "dark")
+
+    expect(strokes()).toBe(before)
+    instance.unmount()
+  })
+
+  it("redraws the ring bar after a resize", async () => {
+    const OriginalResizeObserver = window.ResizeObserver
+    const callbacks = []
+    window.ResizeObserver = class {
+      constructor(callback) {
+        callbacks.push(callback)
+      }
+      observe() {}
+      disconnect() {}
+    }
+    const chart = await loadChart()
+    const { instance, element } = mountOn(chart)
+    window.ResizeObserver = OriginalResizeObserver
+    const strokes = () =>
+      element
+        .querySelector("canvas")
+        .getContext("2d")
+        .__getDrawCalls()
+        .filter(call => call.type === "stroke").length
+    const before = strokes()
+
+    callbacks.forEach(callback => {
+      callback()
+      callback()
+    })
+    await new Promise(resolve => setTimeout(resolve, 300))
+
+    expect(strokes()).toBe(before)
+    instance.unmount()
+  })
+
+  it("removes the canvas on unmount so a remount keeps a single canvas", async () => {
+    const chart = await loadChart()
+    const { instance, element } = mountOn(chart)
+
+    instance.unmount()
+    expect(element.querySelectorAll("canvas")).toHaveLength(0)
+
+    instance.mount(element)
+    expect(element.querySelectorAll("canvas")).toHaveLength(1)
+    instance.unmount()
+  })
+
+  it("keeps drawing without animation after a hover ends", async () => {
+    const chart = await loadChart()
+    const { instance } = mountOn(chart)
+    const originalRaf = window.requestAnimationFrame
+    let frames = 0
+    window.requestAnimationFrame = callback => {
+      frames++
+      return originalRaf(callback)
+    }
+
+    chart.updateAttribute("hoverX", [chart.getPayload().data[0][0], null])
+    chart.updateAttribute("hoverX", null)
+    instance.render()
+    window.requestAnimationFrame = originalRaf
+
+    expect(frames).toBe(0)
+    instance.unmount()
+  })
+
   it("mounts again after an unmount in the modern flavour", async () => {
     const chart = await loadChart({ designFlavour: "modern" })
     const { instance, element } = mountOn(chart)

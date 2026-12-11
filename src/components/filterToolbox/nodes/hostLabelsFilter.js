@@ -50,7 +50,7 @@ const useOptions = (nodesById = {}) => {
           ignorePunctuation: true,
         })
       })
-  }, [nodesById, selected])
+  }, [nodes, nodesById, selected])
 }
 
 const buildItems = ({ options, selected, itemsProps = {} }) => {

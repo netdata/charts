@@ -19,6 +19,8 @@ export default chartUI => {
     })
 
   const mousedown = event => {
+    if (event.shiftKey || event.altKey) document.addEventListener("mouseup", mouseup)
+
     if (event.shiftKey && event.altKey) {
       updateNavigation("selectVertical")
       return
@@ -34,6 +36,7 @@ export default chartUI => {
   }
 
   const mouseup = () => {
+    document.removeEventListener("mouseup", mouseup)
     setTimeout(() => {
       const navigation = chartUI.chart.getAttribute("prevNavigation")
       if (navigation) updateNavigation(navigation, null)
@@ -175,6 +178,7 @@ export default chartUI => {
     .on("touchend", touchEnd)
 
   return () => {
+    document.removeEventListener("mouseup", mouseup)
     unregister()
     destroy()
   }

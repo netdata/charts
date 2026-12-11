@@ -11,7 +11,7 @@ const DrawerTable = styled(ModernTable).attrs({ ...modernTableProps, bordered: f
 
 export const getCsvName = (chart, suffix) => {
   const name =
-    chart.getAttribute("name") || chart.getAttribute("contextScope").join("-").replace(".", "_")
+    chart.getAttribute("name") || chart.getAttribute("contextScope").join("-").replace(/\./g, "_")
 
   return suffix ? `${name}-${suffix}` : name
 }

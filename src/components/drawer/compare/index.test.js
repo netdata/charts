@@ -147,6 +147,14 @@ describe("Compare", () => {
     expect(screen.getByText("No data available for the selected time range")).toBeInTheDocument()
   })
 
+  it("opens the edit form for a period that has no data", () => {
+    renderCompare()
+
+    fireEvent.click(screen.getAllByTestId("period-edit")[1])
+
+    expect(screen.getByPlaceholderText("e.g. 3 days ago")).toBeInTheDocument()
+  })
+
   describe("Custom Period Form", () => {
     it("shows custom period form when button is clicked", () => {
       renderCompare()

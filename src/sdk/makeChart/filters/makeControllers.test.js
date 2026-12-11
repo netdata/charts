@@ -159,6 +159,13 @@ describe("makeControllers", () => {
       chart.fetch = jest.fn(() => Promise.resolve())
     })
 
+    it("does not treat label rows as group-by values", () => {
+      controllers.updateGroupByAttribute([{ value: "node", isLabel: true }])
+
+      expect(chart.getAttribute("groupBy")).toEqual(["label"])
+      expect(chart.getAttribute("groupByLabel")).toEqual(["node"])
+    })
+
     it("updates groupBy with allowed values", () => {
       const selected = [
         { value: "node", isLabel: false },
@@ -425,6 +432,53 @@ describe("makeControllers", () => {
       ctrl.updateChartTypeAttribute("area")
 
       expect(c.getUI()).toBe(before)
+    })
+  })
+
+  describe("data retention guard", () => {
+    const flush = () => new Promise(resolve => setTimeout(resolve, 0))
+
+    const makeChartBeforeRetention = async () => {
+      let requests = 0
+      const { sdk } = makeTestChart()
+      const target = sdk.makeChart({
+        getChart: () => {
+          requests += 1
+          return new Promise(() => {})
+        },
+      })
+      sdk.appendChild(target)
+      target.updateAttributes({ after: 1000, before: 2000, firstEntry: 5000 })
+
+      target.fetch()
+      await flush()
+
+      expect(target.getAttribute("error")).toBe("Exceeds data retention")
+      expect(requests).toBe(0)
+
+      return { target, getRequests: () => requests }
+    }
+
+    it("keeps blocking a window before firstEntry when no filter changes", async () => {
+      const { target, getRequests } = await makeChartBeforeRetention()
+
+      target.fetch()
+      await flush()
+
+      expect(getRequests()).toBe(0)
+    })
+
+    it.each([
+      ["nodes", c => makeControllers(c).updateNodesAttribute([{ value: "other-node" }])],
+      ["group by", c => makeControllers(c).updateGroupByAttribute([{ value: "node" }])],
+      ["context scope", c => makeControllers(c).updateContextScopeAttribute("system.ram")],
+    ])("sends a request after the %s changes", async (_name, change) => {
+      const { target, getRequests } = await makeChartBeforeRetention()
+
+      change(target)
+      await flush()
+
+      expect(getRequests()).toBe(1)
     })
   })
 })

@@ -12,6 +12,13 @@ const dateIntlAxisXOptions = {
   day: "2-digit",
 }
 
+const midnightIntlOptions = {
+  hourCycle: "h23",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+}
+
 const timeIntlOptions = {
   hourCycle: "h23",
   timeStyle: "medium",
@@ -34,6 +41,7 @@ export default () => {
   let shortTimeIntl
   let dateIntlAxisX
   let dateIntl
+  let midnightIntl
 
   const makeIntlFormatters = (timeZone, locale) => {
     const resolvedLocale = locale || navigator.language
@@ -44,9 +52,13 @@ export default () => {
       ...dateIntlAxisXOptions,
       timeZone,
     })
+    midnightIntl = new Intl.DateTimeFormat("en-US", { ...midnightIntlOptions, timeZone })
   }
 
   const makeNativeFormatters = () => {
+    midnightIntl = {
+      format: date => [date.getHours(), date.getMinutes(), date.getSeconds()].map(zeropad).join(":"),
+    }
     dateIntl = { format: date => new Date(date).toLocaleDateString() }
     timeIntl = { format: date => new Date(date).toLocaleTimeString() }
     shortTimeIntl = {
@@ -75,8 +87,7 @@ export default () => {
   const formatDate = date => dateIntl.format(date)
 
   const formatXAxis = (date, timeStyle) => {
-    const midnight = date.getHours() === 0 && date.getMinutes() === 0 && date.getSeconds() === 0
-    if (midnight) return dateIntlAxisX.format(date)
+    if (midnightIntl.format(date) === "00:00:00") return dateIntlAxisX.format(date)
     return timeStyle === "short" ? shortTimeIntl.format(date) : formatTime(date)
   }
 
@@ -85,6 +96,7 @@ export default () => {
     shortTimeIntl = null
     dateIntlAxisX = null
     dateIntl = null
+    midnightIntl = null
   }
 
   return { update, formatTime, formatDate, formatXAxis, destroy }

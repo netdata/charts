@@ -220,13 +220,14 @@ export const createDimensionValueCache = (
 
       statsById.set(id, {
         includeAdvanced: cached?.includeAdvanced || false,
+        calculated: cached?.calculated || false,
         stats,
       })
 
       return stats
     }
 
-    if (cached && (!needsAdvanced || cached.includeAdvanced)) return cached.stats
+    if (cached?.calculated && (!needsAdvanced || cached.includeAdvanced)) return cached.stats
 
     const stats = calculateDimensionStats(chart, id, rows, {
       abs,
@@ -236,6 +237,7 @@ export const createDimensionValueCache = (
 
     statsById.set(id, {
       includeAdvanced: needsAdvanced,
+      calculated: true,
       stats,
     })
 

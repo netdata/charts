@@ -31,6 +31,8 @@ export const getOffsetSeconds = (offsetDays, offsetHours) => {
   const days = parseInt(offsetDays) || 0
   const hours = parseInt(offsetHours) || 0
 
+  if (days < 0 || hours < 0) return { days, hours, offsetSeconds: 0 }
+
   return { days, hours, offsetSeconds: days * secondsInDay + hours * secondsInHour }
 }
 
@@ -38,7 +40,12 @@ export const makeCustomPeriod = ({ initialValues, label, offsetDays, offsetHours
   const { days, hours, offsetSeconds } = getOffsetSeconds(offsetDays, offsetHours)
   if (offsetSeconds <= 0) return null
 
-  const finalLabel = label.trim() || generateLabel(days, hours, locale)
+  const { days: initialDays, hours: initialHours } = normalizeInitialValues(initialValues)
+  const initial = getOffsetSeconds(initialDays, initialHours)
+  const trimmedLabel = label.trim()
+  const isAutoLabel =
+    !trimmedLabel || trimmedLabel === generateLabel(initial.days, initial.hours, locale)
+  const finalLabel = isAutoLabel ? generateLabel(days, hours, locale) : trimmedLabel
   if (!finalLabel) return null
 
   return {

@@ -72,4 +72,14 @@ describe("formatNumber", () => {
     expect(formatNumber(chart, 1000000000000000000)).toBe("1e+18")
     expect(formatNumber(chart, 1200000000000000000)).toBe("1.2e+18")
   })
+
+  it("does not carry a minus sign for values that round to zero", () => {
+    expect(formatNumber(chart, -0.0001, 2)).toBe("0.00")
+    expect(formatNumber(chart, -0.4, 0)).toBe("0")
+    expect(formatNumber(chart, -1.5, 1)).toBe("-1.5")
+  })
+
+  it("does not throw on out of range fraction digit counts", () => {
+    expect(() => formatNumber(chart, 1.5, 101)).not.toThrow()
+  })
 })

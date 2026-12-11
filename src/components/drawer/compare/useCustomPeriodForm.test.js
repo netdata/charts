@@ -45,4 +45,20 @@ describe("useCustomPeriodForm helpers", () => {
   it("rejects an empty offset", () => {
     expect(makeCustomPeriod({ label: "x", offsetDays: "0", offsetHours: "" })).toBeNull()
   })
+
+  it("regenerates an untouched automatic label from the new offset but keeps a typed one", () => {
+    const initialValues = { id: "a", label: "1 day ago", offsetSeconds: 86400 }
+
+    expect(
+      makeCustomPeriod({ initialValues, label: "1 day ago", offsetDays: "3", offsetHours: "" })
+    ).toMatchObject({ label: "3 days ago", offsetSeconds: 3 * 86400 })
+    expect(
+      makeCustomPeriod({ initialValues, label: "Last week", offsetDays: "3", offsetHours: "" })
+    ).toMatchObject({ label: "Last week" })
+  })
+
+  it("does not accept negative offset parts", () => {
+    expect(getOffsetSeconds("-1", "48").offsetSeconds).toBe(0)
+    expect(makeCustomPeriod({ label: "", offsetDays: "-1", offsetHours: "48" })).toBeNull()
+  })
 })

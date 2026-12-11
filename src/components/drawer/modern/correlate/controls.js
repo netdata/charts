@@ -57,13 +57,15 @@ const Toggle = ({ label, help, options, value, onChange }) => (
   </Tooltip>
 )
 
-const ChipDrop = ({ label, ariaLabel, help, popup, children }) => {
-  const ref = useRef()
+const ChipDrop = ({ name, label, ariaLabel, help, popup, children }) => {
+  const chart = useChart()
+  const [target, setTarget] = useState(null)
   const id = useId()
-  const [open, setOpen] = useState(false)
+  const open = useAttributeValue("correlate.openControl") === name
+  const setOpen = isOpen => chart.updateAttribute("correlate.openControl", isOpen ? name : null)
   const close = () => {
     setOpen(false)
-    ref.current?.focus()
+    target?.focus()
   }
 
   return (
@@ -72,17 +74,17 @@ const ChipDrop = ({ label, ariaLabel, help, popup, children }) => {
         <Button
           {...actionProps}
           compact
-          ref={ref}
+          ref={setTarget}
           label={label}
           aria-label={ariaLabel}
           aria-haspopup={popup}
           aria-expanded={open}
           aria-controls={open ? id : undefined}
-          onClick={() => setOpen(prev => !prev)}
+          onClick={() => setOpen(!open)}
         />
       </Tooltip>
-      {open && ref.current && (
-        <Drop target={ref.current} onEsc={close} onClickOutside={close} {...dropProps}>
+      {open && target && (
+        <Drop target={target} onEsc={close} onClickOutside={close} {...dropProps}>
           {children(close, id)}
         </Drop>
       )}
@@ -185,6 +187,7 @@ const Controls = () => {
         onChange={value => chart.updateAttribute("correlate.dataType", value)}
       />
       <ChipDrop
+        name="aggregation"
         label={selectedAggregation?.label}
         ariaLabel={`Aggregation: ${selectedAggregation?.label}`}
         help={aggregationHelp}
@@ -202,6 +205,7 @@ const Controls = () => {
         )}
       </ChipDrop>
       <ChipDrop
+        name="threshold"
         label={`Correlation above ${minimum}`}
         ariaLabel={`Correlation above ${minimum}`}
         help={thresholdHelp}

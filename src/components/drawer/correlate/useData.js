@@ -122,7 +122,15 @@ const useData = () => {
     [chart]
   )
 
-  const dateWindow = useMemo(() => chart.getDateWindow(), scanDeps)
+  const scanKey = JSON.stringify(scanDeps)
+  const storedScan = useAttributeValue("correlate.scan")
+  const freshWindow = useMemo(() => chart.getDateWindow(), scanDeps)
+  const dateWindow = storedScan?.key === scanKey ? storedScan.dateWindow : freshWindow
+
+  useEffect(() => {
+    if (storedScan?.key !== scanKey)
+      chart.updateAttribute("correlate.scan", { key: scanKey, dateWindow })
+  }, [scanKey])
   const request = getCorrelationRequest(chart, { selection, onSelection, dateWindow })
 
   const activeData = dataKey === request.key ? data : null

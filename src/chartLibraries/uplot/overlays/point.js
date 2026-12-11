@@ -1,4 +1,5 @@
 import { isVisibleDimension } from "@/chartLibraries/helpers/dimensionVisibility"
+import { getRowStackEnds } from "../stacking"
 
 const hoverDotRadius = 4
 const sparklineHoverDotRadius = 3
@@ -13,6 +14,11 @@ const drawMarkers = (chartUI, u, x, row) => {
   const radius = chart.isSparkline() ? sparklineHoverDotRadius : hoverDotRadius
   const dimensionIds = chart.getPayloadDimensionIds()
   const { ctx } = u
+  const chartType = chart.getAttribute("chartType")
+  const stackEnds =
+    chartType === "stacked" || chartType === "stackedBar"
+      ? getRowStackEnds(u.data, row, index => isVisibleDimension(chart, dimensionIds[index]))
+      : null
 
   ctx.save()
 
@@ -20,7 +26,7 @@ const drawMarkers = (chartUI, u, x, row) => {
     if (!isVisibleDimension(chart, id)) return
 
     const series = u.data[index + 1]
-    const value = series && series[row]
+    const value = stackEnds ? stackEnds[index] : series && series[row]
     if (value == null) return
 
     const y = top + u.valToPos(value, "y")

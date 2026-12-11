@@ -279,4 +279,69 @@ describe("makeChart", () => {
     const result = chart.intl("test.key")
     expect(result).toBe("Translated Text")
   })
+
+  it("getDateWindow follows before changes on an absolute window", () => {
+    chart.updateAttributes({ after: 1000, before: 1002, renderedAt: 0, liveAnchor: 1 })
+    expect(chart.getDateWindow()).toEqual([1000000, 1002000])
+
+    chart.updateAttributes({ before: 1003 })
+    expect(chart.getDateWindow()).toEqual([1000000, 1003000])
+  })
+
+  it("matches host labels exactly", () => {
+    chart.updateAttributes({
+      nodesById: {
+        a: { labels: { env: "production" } },
+        b: { labels: { env: "prod" } },
+        c: { labels: { env: "" } },
+        d: {},
+      },
+      nodes: {},
+      nodesScope: [],
+      selectedNodeLabelsFilter: ["env|production"],
+    })
+
+    expect(chart.getNodeIdsForHostLabels()).toEqual(["a"])
+  })
+
+  it("waits for backoff even when the update period already elapsed", () => {
+    chart.updateAttributes({
+      autofetch: true,
+      active: true,
+      loading: false,
+      loaded: true,
+      updateEvery: 1,
+    })
+    chart.stopAutofetch()
+    chart.updateAttributes({ loading: false, fetchStartedAt: Date.now() - 3000 })
+    let fetches = 0
+    chart.on("fetch", () => {
+      fetches += 1
+    })
+    chart.backoff(60000)
+
+    chart.startAutofetch()
+    chart.stopAutofetch()
+
+    expect(fetches).toBe(0)
+  })
+
+  it("aborts the in-flight first fetch when the chart is destroyed", () => {
+    let signal
+    const pending = sdk.makeChart({
+      getChart: (_chart, options) => {
+        signal = options.signal
+        return new Promise(() => {})
+      },
+    })
+    sdk.appendChild(pending)
+
+    pending.fetch()
+    expect(pending.getAttribute("loaded")).toBe(false)
+    expect(signal.aborted).toBe(false)
+
+    pending.destroy()
+
+    expect(signal.aborted).toBe(true)
+  })
 })

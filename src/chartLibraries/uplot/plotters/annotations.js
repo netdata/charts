@@ -32,6 +32,9 @@ export default chartUI => self => {
   const top = self.bbox.top + self.bbox.height - height
 
   ctx.save()
+  ctx.beginPath()
+  ctx.rect(self.bbox.left, self.bbox.top, self.bbox.width, self.bbox.height)
+  ctx.clip()
 
   for (let row = 0; row < xs.length; row++) {
     const pointData = all[row]
@@ -53,7 +56,7 @@ export default chartUI => self => {
     if (!valueSet) continue
 
     const centerX = self.valToPos(xs[row], "x", true)
-    const values = [...valueSet].sort((a, b) => priorities[a] < priorities[b])
+    const values = [...valueSet].sort((a, b) => priorities[b] - priorities[a])
     const previousAlpha = ctx.globalAlpha ?? 1
 
     ctx.globalAlpha = annotationLineAlpha

@@ -1,3 +1,4 @@
+import { makeTestChart } from "@jest/testUtilities"
 import makeChartUI from "./makeChartUI"
 
 describe("makeChartUI", () => {
@@ -97,5 +98,21 @@ describe("makeChartUI", () => {
 
       expect(mockChart.on).toHaveBeenCalledWith("visibleDimensionsChanged", expect.any(Function))
     })
+  })
+})
+
+describe("makeChartUI listeners across unmount and remount", () => {
+  it("keeps listeners registered by consumers after unmount", () => {
+    const { sdk, chart } = makeTestChart()
+    const ui = makeChartUI(sdk, chart)
+    const calls = []
+    ui.on("mousemove", () => calls.push(true))
+
+    ui.mount(document.createElement("div"))
+    ui.unmount()
+    ui.mount(document.createElement("div"))
+    ui.trigger("mousemove")
+
+    expect(calls).toHaveLength(1)
   })
 })

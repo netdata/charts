@@ -30,6 +30,7 @@ export const labelColumn = (chart, { fallbackExpandKey, partIndex, header = "Nam
   id: `label${header || ""}${partIndex || ""}`,
   name: header,
   header: () => <TextSmall strong>{header}</TextSmall>,
+  headerString: () => header,
   sortingFn: (rowA, rowB) => {
     return (chart.getDimensionName(rowA.original.ids?.[0], partIndex) || "-").localeCompare(
       chart.getDimensionName(rowB.original.ids?.[0], partIndex) || "-",
@@ -90,7 +91,12 @@ export const labelColumn = (chart, { fallbackExpandKey, partIndex, header = "Nam
   },
 })
 
-const compareBasic = (a, b) => (a === b ? 0 : a > b ? 1 : -1)
+export const compareBasic = (a, b) => {
+  if (a == null || b == null) return a == null ? (b == null ? 0 : -1) : 1
+  return a === b ? 0 : a > b ? 1 : -1
+}
+
+const getSortValue = (chart, id) => (id ? getValueByPeriod.latest({ chart, id }) : null)
 
 export const findDimensionId = (value, key) => {
   const ids = Array.isArray(value) ? value : value == null ? [] : [value]
@@ -137,14 +143,8 @@ export const valueColumn = (
     header: () => <TextSmall>{dimensionLabel}</TextSmall>,
     sortingFn: (rowA, rowB) => {
       return compareBasic(
-        getValueByPeriod.latest({
-          chart,
-          id: getRowDimensionId(context, dimension, rowA.original),
-        }),
-        getValueByPeriod.latest({
-          chart,
-          id: getRowDimensionId(context, dimension, rowB.original),
-        })
+        getSortValue(chart, getRowDimensionId(context, dimension, rowA.original)),
+        getSortValue(chart, getRowDimensionId(context, dimension, rowB.original))
       )
     },
     fullWidth: true,

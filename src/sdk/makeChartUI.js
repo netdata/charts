@@ -56,7 +56,6 @@ export default (sdk, chart) => {
   const unmount = () => {
     sdk.trigger("unmountChartUI", chart)
     chart.trigger("unmountChartUI")
-    listeners.offAll()
     offVisibleDimensionsChanged?.()
     offVisibleDimensionsChanged = null
     element = null

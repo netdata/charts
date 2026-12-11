@@ -38,7 +38,6 @@ export default (chart, sdk) => {
   let heatmapVisiblePayload = null
   let heatmapVisibleKey = null
   let heatmapVisibleIds = null
-  let colorCursor = 0
 
   const sparklineDimensions = ["sum"]
   const noDimensions = []
@@ -92,7 +91,7 @@ export default (chart, sdk) => {
       sortDimensionIds({ getIds, namesDescending: true }),
     valueDesc: (getIds = chart.getPayloadDimensionIds, x) => {
       const { data } = chart.getPayload()
-      x = x || data.length - 1
+      x = x ?? data.length - 1
 
       return sortDimensionIds({
         getIds,
@@ -102,7 +101,7 @@ export default (chart, sdk) => {
     },
     valueAsc: (getIds = chart.getPayloadDimensionIds, x) => {
       const { data } = chart.getPayload()
-      x = x || data.length - 1
+      x = x ?? data.length - 1
 
       return sortDimensionIds({
         getIds,
@@ -111,7 +110,7 @@ export default (chart, sdk) => {
     },
     anomalyDesc: (getIds = chart.getPayloadDimensionIds, x) => {
       const { all } = chart.getPayload()
-      x = x || all.length - 1
+      x = x ?? all.length - 1
 
       return sortDimensionIds({
         getIds,
@@ -122,7 +121,7 @@ export default (chart, sdk) => {
     },
     anomalyAsc: (getIds = chart.getPayloadDimensionIds, x) => {
       const { all } = chart.getPayload()
-      x = x || all.length - 1
+      x = x ?? all.length - 1
 
       return sortDimensionIds({
         getIds,
@@ -132,7 +131,7 @@ export default (chart, sdk) => {
     },
     annotationsDesc: (getIds = chart.getPayloadDimensionIds, x) => {
       const { all } = chart.getPayload()
-      x = x || all.length - 1
+      x = x ?? all.length - 1
 
       return sortDimensionIds({
         getIds,
@@ -143,7 +142,7 @@ export default (chart, sdk) => {
     },
     annotationsAsc: (getIds = chart.getPayloadDimensionIds, x) => {
       const { all } = chart.getPayload()
-      x = x || all.length - 1
+      x = x ?? all.length - 1
 
       return sortDimensionIds({
         getIds,
@@ -200,17 +199,17 @@ export default (chart, sdk) => {
     return sort(() => [...chart.getVisibleDimensionIds()], x)
   }
 
-  const getNextColor = () => {
+  const getNextColor = cursor => {
     const colorsAttribute = chart.getAttribute("colors", [])
     const positional = Array.isArray(colorsAttribute) ? colorsAttribute : []
-    const index = colorCursor++ % (positional.length + dimensionColors.length)
+    const index = cursor % (positional.length + dimensionColors.length)
 
     const nextColor =
       index < positional.length
         ? typeof positional[index] === "number"
           ? dimensionColors[positional[index]]
           : !positional[index]
-            ? dimensionColors[colorCursor % dimensionColors.length]
+            ? dimensionColors[(cursor + 1) % dimensionColors.length]
             : positional[index]
         : dimensionColors[index - positional.length]
 

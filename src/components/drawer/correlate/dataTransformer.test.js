@@ -56,6 +56,19 @@ describe("transformCorrelationData", () => {
     })
   })
 
+  it("computes percent change against the magnitude of the baseline and never overflows", () => {
+    const [negative, missing] = transformCorrelationData(
+      makeResponse([
+        makeItem({ timeframeAvg: 100, baselineAvg: -100 }),
+        makeItem({ timeframeAvg: 100, baselineAvg: null }),
+      ]),
+      0.01
+    )
+
+    expect(negative.percentChange).toBe(200)
+    expect(Number.isFinite(missing.percentChange)).toBe(true)
+  })
+
   it("rejects responses that cannot identify every required group", () => {
     const response = makeResponse([makeItem()], ["node", "dimension"])
 

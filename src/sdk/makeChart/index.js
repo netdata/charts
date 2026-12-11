@@ -76,6 +76,7 @@ export default ({
 
   let cachedDateWindow = null
   let prevAfter = null
+  let prevBefore = null
   let prevRenderedAt = null
   let prevLiveAnchor = null
   let prevNow = null
@@ -86,6 +87,7 @@ export default ({
 
     if (
       prevAfter === after &&
+      prevBefore === before &&
       prevRenderedAt === renderedAt &&
       prevLiveAnchor === liveAnchor &&
       prevNow === now
@@ -93,6 +95,7 @@ export default ({
       return cachedDateWindow
 
     prevAfter = after
+    prevBefore = before
     prevRenderedAt = renderedAt
     prevLiveAnchor = liveAnchor
     prevNow = now
@@ -126,7 +129,7 @@ export default ({
     const div = fetchingPeriod / updateEveryMs
     const updateEveryMultiples = Math.floor(div)
 
-    if (updateEveryMultiples >= 1) {
+    if (updateEveryMultiples >= 1 && !(node.backoffMs && fetchingPeriod < node.backoffMs)) {
       node.lastFetch = node.getDateWindow()
       node.trigger("fetch")
       return
@@ -391,7 +394,7 @@ export default ({
         !!nodesById[id] &&
         Object.keys(byLabel).every(label => {
           return byLabel[label].length
-            ? `${byLabel[label]}`.includes(nodesById[id].labels[label])
+            ? byLabel[label].includes(nodesById[id].labels?.[label])
             : false
         })
     )
@@ -425,6 +428,7 @@ export default ({
     if (executeLatest) executeLatest.clear()
 
     offTimeSeriesRenderer()
+    node.cancelFetch()
     node.destroy()
     node.stopAutofetch()
     clearKeyboardListener()

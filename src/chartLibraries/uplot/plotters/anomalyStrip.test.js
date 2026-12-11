@@ -92,6 +92,39 @@ describe("anomaly plotter flavours", () => {
     teardown()
   })
 
+  it.each(["default", "modern"])(
+    "clips the %s strip horizontally to the plot area",
+    async designFlavour => {
+      const { u, instance, teardown } = await mountUplot({ designFlavour })
+      const calls = record(u.ctx, ["rect", "clip"])
+
+      makeAnomaly(instance)(u)
+
+      expect(only(calls, "clip")).toHaveLength(1)
+      const [left, , width] = only(calls, "rect")[0].args
+      expect([left, width]).toEqual([u.bbox.left, u.bbox.width])
+
+      teardown()
+    }
+  )
+
+  it("clips the modern shade to the plot area", async () => {
+    const { u, instance, teardown } = await mountUplot({ designFlavour: "modern" })
+    const calls = record(u.ctx, ["rect", "clip"])
+
+    makeAnomalyShade(instance)(u)
+
+    expect(only(calls, "clip")).toHaveLength(1)
+    expect(only(calls, "rect")[0].args).toEqual([
+      u.bbox.left,
+      u.bbox.top,
+      u.bbox.width,
+      u.bbox.height,
+    ])
+
+    teardown()
+  })
+
   it("keeps the ribbon in the minimal flavour", async () => {
     const { u, instance, teardown } = await mountUplot({ designFlavour: "minimal" })
     const calls = record(u.ctx)
@@ -138,9 +171,7 @@ describe("anomaly plotter flavours", () => {
 
     const marks = only(calls, "fill")
     expect(marks).toHaveLength(anomalousRows.length)
-    marks.forEach(call =>
-      expect(call.fillStyle).toBe(canvasColor(u.ctx, "rgba(202, 187, 251, 1)"))
-    )
+    marks.forEach(call => expect(call.fillStyle).toBe(canvasColor(u.ctx, "rgba(202, 187, 251, 1)")))
 
     teardown()
   })

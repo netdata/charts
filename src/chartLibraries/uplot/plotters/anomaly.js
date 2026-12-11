@@ -51,6 +51,9 @@ export default chartUI => self => {
   const markWidth = Math.max(2 * dpr, barWidth - markGap * dpr)
 
   ctx.save()
+  ctx.beginPath()
+  ctx.rect(self.bbox.left, 0, self.bbox.width, ctx.canvas.height)
+  ctx.clip()
 
   for (let row = 0; row < xs.length; row++) {
     const pointData = all[row]
@@ -94,6 +97,9 @@ export const makeAnomalyShade = chartUI => self => {
   const { ctx, bbox } = self
 
   ctx.save()
+  ctx.beginPath()
+  ctx.rect(bbox.left, bbox.top, bbox.width, bbox.height)
+  ctx.clip()
 
   for (let row = 0; row < xs.length; row++) {
     const value = all[row] ? getRowAnomalyRate(all[row], columns, point) : 0

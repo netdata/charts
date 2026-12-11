@@ -80,7 +80,7 @@ export default ({ sdk, parent, attributes } = {}) => {
 
     if (id in byId) return byId[id]
 
-    const chartColor = getNext()
+    const chartColor = getNext(Object.keys(byId).length)
 
     byId[id] = chartColor
 
