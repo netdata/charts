@@ -411,20 +411,26 @@ export default (chart, sdk) => {
     return groupedTable
   }
 
+  const resolveTargetNodeId = node => {
+    const nodes = chart.getAttribute("nodes") || {}
+    if (node) {
+      const nodeId = resolveNodeKey(chart, node)
+      return Object.hasOwn(nodes, nodeId) ? nodeId : null
+    }
+    const nodeIds = Object.keys(nodes)
+    return nodeIds.length === 1 ? nodeIds[0] : null
+  }
+
   chart.getTableCellTarget = id => {
     const target = getGroupedTable()?.target(id)
-    if (!target) return null
-    const nodes = chart.getAttribute("nodes") || {}
-    let nodeId
-    if (target.node) {
-      nodeId = resolveNodeKey(chart, target.node)
-      if (!Object.hasOwn(nodes, nodeId)) return null
-    } else {
-      const nodeIds = Object.keys(nodes)
-      if (nodeIds.length !== 1) return null
-      nodeId = nodeIds[0]
-    }
-    return { context: target.context, nodeId, labels: target.labels }
+    const nodeId = target && resolveTargetNodeId(target.node)
+    return nodeId ? { context: target.context, nodeId, labels: target.labels } : null
+  }
+
+  chart.getTableRowTarget = id => {
+    const target = getGroupedTable()?.rowTarget(id)
+    const nodeId = target && resolveTargetNodeId(target.node)
+    return nodeId ? { nodeId, labels: target.labels } : null
   }
 
   const getName = (id, partIndex, alias) => {

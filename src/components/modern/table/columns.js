@@ -14,7 +14,7 @@ import {
 import Tooltip from "@/components/tooltip"
 import Label from "@/components/filterToolbox/label"
 import { labelColumn, valueColumn } from "@/components/table/columns"
-import MetricCellAction from "@/components/table/metricCellAction"
+import MetricCellAction, { RowNameAction } from "@/components/table/metricCellAction"
 import reducedMotion from "@/components/helpers/reducedMotion"
 import { describeWindowChange, isPercentUnit } from "@/helpers/valueFocus"
 import { useValueFocus } from "@/components/modern/focus"
@@ -131,7 +131,13 @@ export const getMergedLabelVisibility = (columns = emptyArray) => {
 }
 
 export const modernLabelColumn = (chart, options = {}) => {
-  const { fallbackExpandKey, partIndex, withStatus = false, mergedLabels = emptyArray } = options
+  const {
+    fallbackExpandKey,
+    partIndex,
+    withStatus = false,
+    mergedLabels = emptyArray,
+    tableRowDrilldown,
+  } = options
   const base = labelColumn(chart, options)
 
   return {
@@ -169,19 +175,28 @@ export const modernLabelColumn = (chart, options = {}) => {
           <Flex column width={{ min: "0px" }} flex>
             <Flex alignItems="center" gap={2} position="relative" width="100%">
               {withStatus && <RowStatus ids={ids} />}
-              <Name padding={[0.5, 0]} flex id={firstId} fallback="[empty]" partIndex={partIndex} />
+              <RowNameAction chart={chart} id={firstId} enabled={tableRowDrilldown}>
+                <Name
+                  padding={[0.5, 0]}
+                  flex
+                  id={firstId}
+                  fallback="[empty]"
+                  partIndex={partIndex}
+                />
+              </RowNameAction>
             </Flex>
-            {merged.map(({ id, partIndex: mergedIndex }) => (
-              <Name
-                key={id}
-                id={firstId}
-                partIndex={mergedIndex}
-                fallback="[empty]"
-                color="textLite"
-                padding={[0, 0, 0.5, withStatus ? 4 : 0]}
-                data-testid="modernTable-mergedLabel"
-                data-column={id}
-              />
+            {merged.map(({ id, partIndex: mergedIndex, tableRowDrilldown: mergedDrilldown }) => (
+              <RowNameAction key={id} chart={chart} id={firstId} enabled={mergedDrilldown}>
+                <Name
+                  id={firstId}
+                  partIndex={mergedIndex}
+                  fallback="[empty]"
+                  color="textLite"
+                  padding={[0, 0, 0.5, withStatus ? 4 : 0]}
+                  data-testid="modernTable-mergedLabel"
+                  data-column={id}
+                />
+              </RowNameAction>
             ))}
           </Flex>
           {getCanExpand() && (

@@ -88,17 +88,22 @@ export const makeGroupedTable = (view, display) => {
     return mapValues(grouped, group => columnGroups(group, remaining))
   }
 
+  const rowTarget = series => {
+    if (!series || preferred.some(part => !isDisplayValue(series.parts[part]))) return null
+    const labels = Object.fromEntries(
+      preferred.map(part => [groups[part].slice(6), series.parts[part]])
+    )
+    return { node: series.node, labels }
+  }
+
   return {
     get: id => byId.get(id),
+    rowTarget: id => rowTarget(byId.get(id)),
     target: id => {
       const series = byId.get(id)
-      if (!series || preferred.some(part => !isDisplayValue(series.parts[part]))) return null
-      const context = series.parts[contextIndex]
-      if (!context) return null
-      const labels = Object.fromEntries(
-        preferred.map(part => [groups[part].slice(6), series.parts[part]])
-      )
-      return { context, node: series.node, labels }
+      const target = rowTarget(series)
+      const context = target && series.parts[contextIndex]
+      return context ? { context, ...target } : null
     },
     matrix: (ids, columns) => {
       const rows = groupBy(ids, id => {
