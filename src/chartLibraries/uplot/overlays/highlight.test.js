@@ -152,4 +152,34 @@ describe("uplot highlight overlay", () => {
     ).toContain("rgba(18, 52, 86, 0.12)")
     teardown()
   })
+
+  const edgeStroke = events => ({
+    lineWidths: events.filter(event => event.type === "lineWidth").map(event => event.props.value),
+    dashes: events.filter(event => event.type === "setLineDash").map(event => event.props.segments),
+  })
+
+  it("draws both edges as solid 2px grips when markRange is on", async () => {
+    const { instance, teardown } = await mountUplot(
+      { highlight: { type: "highlight", range: [after + 60, after + 300] } },
+      { markRange: true }
+    )
+    const ctx = instance.getUPlot().ctx
+    ctx.__clearEvents()
+    highlight(instance, "highlight")
+
+    expect(edgeStroke(ctx.__getEvents())).toEqual({ lineWidths: [2], dashes: [[]] })
+    teardown()
+  })
+
+  it("keeps the dashed 1px edges when markRange is off", async () => {
+    const { instance, teardown } = await mountUplot({
+      highlight: { type: "highlight", range: [after + 60, after + 300] },
+    })
+    const ctx = instance.getUPlot().ctx
+    ctx.__clearEvents()
+    highlight(instance, "highlight")
+
+    expect(edgeStroke(ctx.__getEvents())).toEqual({ lineWidths: [1], dashes: [[2, 7]] })
+    teardown()
+  })
 })

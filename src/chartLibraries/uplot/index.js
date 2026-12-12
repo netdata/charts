@@ -52,6 +52,7 @@ const barEdgeWidth = 1
 
 const doubleTapDelay = 300
 const minDragPx = 5
+const edgeHitPx = { mouse: 6, touch: 16 }
 
 const axisFontFamily = "'IBM Plex Sans', sans-serif"
 const defaultAxisFontSize = 11
@@ -1369,6 +1370,122 @@ export default (sdk, chart) => {
     const onOverOut = emitPointer("mouseout")
     const onOverOver = emitPointer("mouseover")
 
+    const getMarkedRange = () => {
+      if (!chart.getAttribute("markRange") || !chart.getAttribute("enabledNavigation")) return null
+      return chart.getAttribute("overlays")?.highlight?.range || null
+    }
+
+    const hitRangeEdge = (clientX, tolerancePx) => {
+      const range = getMarkedRange()
+      if (!range) return null
+
+      const x = clientX - over.getBoundingClientRect().left
+      const [leftDistance, rightDistance] = range.map(value => Math.abs(x - u.valToPos(value, "x")))
+      const index = leftDistance <= rightDistance ? 0 : 1
+      return Math.min(leftDistance, rightDistance) <= tolerancePx ? index : null
+    }
+
+    const setHighlightRange = range => {
+      const overlays = chart.getAttribute("overlays")
+      chart.updateAttribute("overlays", {
+        ...overlays,
+        highlight: { ...overlays.highlight, range },
+      })
+    }
+
+    const startEdgeDrag = (index, startX) => {
+      const range0 = getMarkedRange()
+      const fixed = range0[1 - index]
+      const edgeX0 = u.valToPos(range0[index], "x")
+      let moved = false
+
+      const toRange = clientX => {
+        const value = Math.round(u.posToVal(edgeX0 + clientX - startX, "x"))
+        return value < fixed ? [value, fixed] : [fixed, value]
+      }
+
+      const move = clientX => {
+        if (!moved && Math.abs(clientX - startX) < minDragPx) return
+        moved = true
+        setHighlightRange(toRange(clientX))
+      }
+
+      const end = (clientX, commit) => {
+        if (!moved) return
+
+        const range = toRange(clientX)
+        const widthPx = u.valToPos(range[1], "x") - u.valToPos(range[0], "x")
+        if (!commit || widthPx < minDragPx) return setHighlightRange(range0)
+
+        chart.markRange(range)
+      }
+
+      return { move, end }
+    }
+
+    let edgeCursor = null
+
+    const updateEdgeCursor = clientX => {
+      const nearEdge = hitRangeEdge(clientX, edgeHitPx.mouse) !== null
+      if (nearEdge && edgeCursor === null) {
+        edgeCursor = over.style.cursor
+        over.style.cursor = "ew-resize"
+      } else if (!nearEdge && edgeCursor !== null) restoreEdgeCursor()
+    }
+
+    const restoreEdgeCursor = () => {
+      if (edgeCursor === null) return
+      over.style.cursor = edgeCursor
+      edgeCursor = null
+    }
+
+    let mouseEdgeDragging = false
+
+    const onEdgeHover = event => {
+      if (!mouseEdgeDragging) updateEdgeCursor(event.clientX)
+    }
+
+    const onEdgeLeave = () => {
+      if (!mouseEdgeDragging) restoreEdgeCursor()
+    }
+
+    const onEdgeDown = event => {
+      if (event.button !== 0) return
+
+      const index = hitRangeEdge(event.clientX, edgeHitPx.mouse)
+      if (index === null) return
+
+      event.preventDefault()
+      event.stopImmediatePropagation()
+
+      const drag = startEdgeDrag(index, event.clientX)
+      let lastX = event.clientX
+      mouseEdgeDragging = true
+
+      const onMove = ev => {
+        lastX = ev.clientX
+        drag.move(lastX)
+      }
+
+      const finish = commit => {
+        document.removeEventListener("mousemove", onMove)
+        document.removeEventListener("mouseup", onUp)
+        activeGestures.delete(finish)
+        mouseEdgeDragging = false
+        drag.end(lastX, commit)
+        updateEdgeCursor(lastX)
+      }
+
+      const onUp = ev => {
+        lastX = ev.clientX
+        finish(true)
+      }
+
+      activeGestures.add(finish)
+      document.addEventListener("mousemove", onMove)
+      document.addEventListener("mouseup", onUp)
+    }
+
     const onDown = event => {
       if (event.button !== 0) return
       if (!chart.getAttribute("enabledNavigation")) return
@@ -1539,6 +1656,16 @@ export default (sdk, chart) => {
       else clearPanState()
     }
 
+    let touchEdgeDrag = null
+    let touchEdgeX = 0
+
+    const finishTouchEdgeDrag = commit => {
+      activeGestures.delete(finishTouchEdgeDrag)
+      const drag = touchEdgeDrag
+      touchEdgeDrag = null
+      drag.end(touchEdgeX, commit)
+    }
+
     const onTouchStart = event => {
       if (!chart.getAttribute("enabledNavigation")) return
 
@@ -1546,6 +1673,17 @@ export default (sdk, chart) => {
       if (!touch) return
 
       event.preventDefault()
+
+      if (touchEdgeDrag) return
+
+      const edgeIndex =
+        event.touches.length === 1 ? hitRangeEdge(touch.clientX, edgeHitPx.touch) : null
+      if (edgeIndex !== null) {
+        touchEdgeX = touch.clientX
+        touchEdgeDrag = startEdgeDrag(edgeIndex, touch.clientX)
+        activeGestures.add(finishTouchEdgeDrag)
+        return
+      }
 
       moveXDebounced.cancel({ upcomingOnly: true })
 
@@ -1571,6 +1709,12 @@ export default (sdk, chart) => {
       if (!touch) return
 
       event.preventDefault()
+
+      if (touchEdgeDrag) {
+        touchEdgeX = touch.clientX
+        touchEdgeDrag.move(touchEdgeX)
+        return
+      }
 
       if (event.touches.length > 1) {
         if (!pinching) startPinch(event.touches)
@@ -1605,6 +1749,11 @@ export default (sdk, chart) => {
       if (!chart.getAttribute("enabledNavigation")) return
 
       event.preventDefault()
+
+      if (touchEdgeDrag) {
+        if (event.touches.length === 0) finishTouchEdgeDrag(true)
+        return
+      }
 
       if (pinching) {
         if (event.touches.length === 0) pinching = false
@@ -1713,6 +1862,7 @@ export default (sdk, chart) => {
 
     const switchTarget = over.parentNode || over
 
+    switchTarget.addEventListener("mousedown", onEdgeDown, true)
     switchTarget.addEventListener("mousedown", onModifierDown, true)
     over.addEventListener("mousedown", onDown)
     over.addEventListener("mousedown", onDownTrack)
@@ -1725,10 +1875,13 @@ export default (sdk, chart) => {
     over.addEventListener("mousemove", onOverMove)
     over.addEventListener("mouseout", onOverOut)
     over.addEventListener("mouseover", onOverOver)
+    over.addEventListener("mousemove", onEdgeHover)
+    over.addEventListener("mouseleave", onEdgeLeave)
 
     return ({ emitGestureEnd = false } = {}) => {
       finishActiveGestures(emitGestureEnd)
 
+      switchTarget.removeEventListener("mousedown", onEdgeDown, true)
       switchTarget.removeEventListener("mousedown", onModifierDown, true)
       over.removeEventListener("mousedown", onDown)
       over.removeEventListener("mousedown", onDownTrack)
@@ -1743,6 +1896,9 @@ export default (sdk, chart) => {
       over.removeEventListener("mousemove", onOverMove)
       over.removeEventListener("mouseout", onOverOut)
       over.removeEventListener("mouseover", onOverOver)
+      over.removeEventListener("mousemove", onEdgeHover)
+      over.removeEventListener("mouseleave", onEdgeLeave)
+      restoreEdgeCursor()
       if (detachDoc) detachDoc()
       if (detachSelectUp) detachSelectUp()
     }
