@@ -1405,6 +1405,30 @@ describe("uplotChart touch navigation", () => {
     teardown()
   })
 
+  it("opens the pinned-point bar on a tap when markRange is on", async () => {
+    const { chart, u, teardown } = await mount({ markRange: true, navigation: "pan" })
+
+    u.over.dispatchEvent(touchEvent("touchstart", 400))
+    u.over.dispatchEvent(touchEvent("touchend", 400))
+
+    expect(chart.getAttribute("draftAnnotation")).toEqual(
+      expect.objectContaining({ status: "draft" })
+    )
+
+    teardown()
+  })
+
+  it("leaves the pinned-point bar closed on a tap when markRange is off", async () => {
+    const { chart, u, teardown } = await mount({ navigation: "pan" })
+
+    u.over.dispatchEvent(touchEvent("touchstart", 400))
+    u.over.dispatchEvent(touchEvent("touchend", 400))
+
+    expect(chart.getAttribute("draftAnnotation")).toBeNull()
+
+    teardown()
+  })
+
   it("resets navigation on a double-tap within the double-tap delay", async () => {
     const { chart, u, teardown } = await mount()
 

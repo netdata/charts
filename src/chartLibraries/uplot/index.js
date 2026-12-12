@@ -1632,7 +1632,11 @@ export default (sdk, chart) => {
         if (offsetX < 0 || offsetX > rect.width) return
         const xMs = u.posToVal(offsetX, "x") * 1000
         chartUI.trigger("click", touch, xMs, [])
-        if (!areAnnotationsDisabled(chart)) chart.updateAttribute("clickX", [xMs, null])
+        if (areAnnotationsDisabled(chart)) return
+
+        chart.updateAttribute("clickX", [xMs, null])
+        if (chart.getAttribute("markRange") && chart.getAttribute("navigation") === "pan")
+          annotate(offsetX, xMs)
         return
       }
 
