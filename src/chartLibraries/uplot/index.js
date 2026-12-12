@@ -263,6 +263,7 @@ export default (sdk, chart) => {
   let overlays = null
   let xRangeOverride = null
   let selectEnded = false
+  let edgeDownEvent = null
   let prevYMin
   let prevYMax
 
@@ -1216,6 +1217,12 @@ export default (sdk, chart) => {
     return false
   }
 
+  const snapToRow = rawMs => {
+    const row = chart.getClosestRow(rawMs)
+    const snappedX = row === -1 ? null : u.data[0]?.[row]
+    return snappedX == null ? rawMs : snappedX * 1000
+  }
+
   const annotate = (offsetX, xMs) => {
     if (isNearAnnotation(offsetX)) return
 
@@ -1244,6 +1251,14 @@ export default (sdk, chart) => {
     return {
       focus: { prox: 16, alpha: 1 },
       drag,
+      bind: {
+        mousedown:
+          (self, target, handler, onlyTarget = true) =>
+          event => {
+            if (event === edgeDownEvent || event.button !== 0) return
+            if (!onlyTarget || event.target === target) handler(event)
+          },
+      },
       x: false,
       y: false,
       points: { show: false },
@@ -1375,11 +1390,17 @@ export default (sdk, chart) => {
       return chart.getAttribute("overlays")?.highlight?.range || null
     }
 
-    const hitRangeEdge = (clientX, tolerancePx) => {
+    const hasHighlight = () => !!chart.getAttribute("overlays")?.highlight
+
+    const hitRangeEdge = (clientX, clientY, tolerancePx) => {
       const range = getMarkedRange()
       if (!range) return null
 
-      const x = clientX - over.getBoundingClientRect().left
+      const rect = over.getBoundingClientRect()
+      const x = clientX - rect.left
+      const y = clientY - rect.top
+      if (x < 0 || x > rect.width || y < 0 || y > rect.height) return null
+
       const [leftDistance, rightDistance] = range.map(value => Math.abs(x - u.valToPos(value, "x")))
       const index = leftDistance <= rightDistance ? 0 : 1
       return Math.min(leftDistance, rightDistance) <= tolerancePx ? index : null
@@ -1387,31 +1408,43 @@ export default (sdk, chart) => {
 
     const setHighlightRange = range => {
       const overlays = chart.getAttribute("overlays")
+      if (!overlays?.highlight) return
+
       chart.updateAttribute("overlays", {
         ...overlays,
         highlight: { ...overlays.highlight, range },
       })
     }
 
-    const startEdgeDrag = (index, startX) => {
+    const startEdgeDrag = (index, startX, onLost = () => {}) => {
       const range0 = getMarkedRange()
       const fixed = range0[1 - index]
       const edgeX0 = u.valToPos(range0[index], "x")
       let moved = false
+      let lost = false
 
       const toRange = clientX => {
-        const value = Math.round(u.posToVal(edgeX0 + clientX - startX, "x"))
+        const { min, max } = u.scales.x
+        const value = Math.min(
+          Math.max(Math.round(u.posToVal(edgeX0 + clientX - startX, "x")), Math.ceil(min)),
+          Math.floor(max)
+        )
         return value < fixed ? [value, fixed] : [fixed, value]
       }
 
       const move = clientX => {
+        if (lost) return
+        if (!hasHighlight()) {
+          lost = true
+          return onLost()
+        }
         if (!moved && Math.abs(clientX - startX) < minDragPx) return
         moved = true
         setHighlightRange(toRange(clientX))
       }
 
       const end = (clientX, commit) => {
-        if (!moved) return
+        if (!moved || lost || !hasHighlight()) return
 
         const range = toRange(clientX)
         const widthPx = u.valToPos(range[1], "x") - u.valToPos(range[0], "x")
@@ -1425,8 +1458,8 @@ export default (sdk, chart) => {
 
     let edgeCursor = null
 
-    const updateEdgeCursor = clientX => {
-      const nearEdge = hitRangeEdge(clientX, edgeHitPx.mouse) !== null
+    const updateEdgeCursor = (clientX, clientY) => {
+      const nearEdge = hitRangeEdge(clientX, clientY, edgeHitPx.mouse) !== null
       if (nearEdge && edgeCursor === null) {
         edgeCursor = over.style.cursor
         over.style.cursor = "ew-resize"
@@ -1442,7 +1475,9 @@ export default (sdk, chart) => {
     let mouseEdgeDragging = false
 
     const onEdgeHover = event => {
-      if (!mouseEdgeDragging) updateEdgeCursor(event.clientX)
+      if (mouseEdgeDragging) return
+      if (event.buttons) restoreEdgeCursor()
+      else updateEdgeCursor(event.clientX, event.clientY)
     }
 
     const onEdgeLeave = () => {
@@ -1452,20 +1487,15 @@ export default (sdk, chart) => {
     const onEdgeDown = event => {
       if (event.button !== 0) return
 
-      const index = hitRangeEdge(event.clientX, edgeHitPx.mouse)
+      const index = hitRangeEdge(event.clientX, event.clientY, edgeHitPx.mouse)
       if (index === null) return
 
       event.preventDefault()
-      event.stopImmediatePropagation()
+      edgeDownEvent = event
 
-      const drag = startEdgeDrag(index, event.clientX)
       let lastX = event.clientX
+      let lastY = event.clientY
       mouseEdgeDragging = true
-
-      const onMove = ev => {
-        lastX = ev.clientX
-        drag.move(lastX)
-      }
 
       const finish = commit => {
         document.removeEventListener("mousemove", onMove)
@@ -1473,11 +1503,20 @@ export default (sdk, chart) => {
         activeGestures.delete(finish)
         mouseEdgeDragging = false
         drag.end(lastX, commit)
-        updateEdgeCursor(lastX)
+        updateEdgeCursor(lastX, lastY)
+      }
+
+      const drag = startEdgeDrag(index, event.clientX, () => finish(false))
+
+      const onMove = ev => {
+        lastX = ev.clientX
+        lastY = ev.clientY
+        drag.move(lastX)
       }
 
       const onUp = ev => {
         lastX = ev.clientX
+        lastY = ev.clientY
         finish(true)
       }
 
@@ -1487,7 +1526,7 @@ export default (sdk, chart) => {
     }
 
     const onDown = event => {
-      if (event.button !== 0) return
+      if (event.button !== 0 || event === edgeDownEvent) return
       if (!chart.getAttribute("enabledNavigation")) return
       if (chart.getAttribute("navigation") !== "pan") return
 
@@ -1547,7 +1586,7 @@ export default (sdk, chart) => {
     let downedOnOver = false
 
     const onDownTrack = event => {
-      if (event.button !== 0) return
+      if (event.button !== 0 || event === edgeDownEvent) return
       downX = event.clientX
       downY = event.clientY
       dragged = false
@@ -1586,10 +1625,7 @@ export default (sdk, chart) => {
       const offsetX = event.clientX - rect.left
       if (offsetX < 0 || offsetX > rect.width) return
 
-      const rawMs = u.posToVal(offsetX, "x") * 1000
-      const row = chart.getClosestRow(rawMs)
-      const snappedX = row === -1 ? null : u.data[0]?.[row]
-      const xMs = snappedX == null ? rawMs : snappedX * 1000
+      const xMs = snapToRow(u.posToVal(offsetX, "x") * 1000)
       const dimensionId = getHoverDimension(u)
 
       if (isHeatmap(chart) && chart.getAttribute("heatmapCellClick")) {
@@ -1666,6 +1702,10 @@ export default (sdk, chart) => {
       drag.end(touchEdgeX, commit)
     }
 
+    const onTouchCancel = () => {
+      if (touchEdgeDrag) finishTouchEdgeDrag(false)
+    }
+
     const onTouchStart = event => {
       if (!chart.getAttribute("enabledNavigation")) return
 
@@ -1677,7 +1717,9 @@ export default (sdk, chart) => {
       if (touchEdgeDrag) return
 
       const edgeIndex =
-        event.touches.length === 1 ? hitRangeEdge(touch.clientX, edgeHitPx.touch) : null
+        event.touches.length === 1
+          ? hitRangeEdge(touch.clientX, touch.clientY, edgeHitPx.touch)
+          : null
       if (edgeIndex !== null) {
         touchEdgeX = touch.clientX
         touchEdgeDrag = startEdgeDrag(edgeIndex, touch.clientX)
@@ -1779,7 +1821,8 @@ export default (sdk, chart) => {
         const rect = over.getBoundingClientRect()
         const offsetX = touch.clientX - rect.left
         if (offsetX < 0 || offsetX > rect.width) return
-        const xMs = u.posToVal(offsetX, "x") * 1000
+        const rawMs = u.posToVal(offsetX, "x") * 1000
+        const xMs = chart.getAttribute("markRange") ? snapToRow(rawMs) : rawMs
         chartUI.trigger("click", touch, xMs, [])
         if (areAnnotationsDisabled(chart)) return
 
@@ -1795,7 +1838,7 @@ export default (sdk, chart) => {
     let detachSelectUp = null
 
     const onSelectDown = event => {
-      if (event.button !== 0) return
+      if (event.button !== 0 || event === edgeDownEvent) return
       if (!chart.getAttribute("enabledNavigation")) return
 
       const nav = chart.getAttribute("navigation")
@@ -1834,7 +1877,7 @@ export default (sdk, chart) => {
       navigation === "select" || navigation === "highlight" || navigation === "selectVertical"
 
     const onModifierDown = event => {
-      if (event.button !== 0) return
+      if (event.button !== 0 || event === edgeDownEvent) return
       if (!chart.getAttribute("enabledNavigation")) return
 
       const navigation = modifierNavigation(event)
@@ -1872,6 +1915,7 @@ export default (sdk, chart) => {
     over.addEventListener("touchstart", onTouchStart, { passive: false })
     over.addEventListener("touchmove", onTouchMove, { passive: false })
     over.addEventListener("touchend", onTouchEnd)
+    over.addEventListener("touchcancel", onTouchCancel)
     over.addEventListener("mousemove", onOverMove)
     over.addEventListener("mouseout", onOverOut)
     over.addEventListener("mouseover", onOverOver)
@@ -1891,6 +1935,7 @@ export default (sdk, chart) => {
       over.removeEventListener("touchstart", onTouchStart)
       over.removeEventListener("touchmove", onTouchMove)
       over.removeEventListener("touchend", onTouchEnd)
+      over.removeEventListener("touchcancel", onTouchCancel)
       over.removeEventListener("wheel", onWheel)
       over.removeEventListener("dblclick", onDblClick)
       over.removeEventListener("mousemove", onOverMove)

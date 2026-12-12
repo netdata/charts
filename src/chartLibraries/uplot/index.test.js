@@ -1971,10 +1971,10 @@ describe("uplotChart marked range edge drag", () => {
     chart.getConvertedValueWithUnit = value => `${value}`
   }
 
-  const touchEvent = (type, x) => {
+  const touchEvent = (type, x, y = 100) => {
     const event = new Event(type, { bubbles: true, cancelable: true })
-    const touch = { clientX: x, clientY: 100, pageX: x, pageY: 100 }
-    event.touches = type === "touchend" ? [] : [touch]
+    const touch = { clientX: x, clientY: y, pageX: x, pageY: y }
+    event.touches = type === "touchend" || type === "touchcancel" ? [] : [touch]
     event.changedTouches = [touch]
     return event
   }
@@ -2169,6 +2169,217 @@ describe("uplotChart marked range edge drag", () => {
     expect(u.over.style.cursor).toBe("")
 
     teardown()
+  })
+
+  it("clamps a dragged edge to the visible window while dragging and on release", async () => {
+    const { u, events, edgeX, getRange, teardown } = await mount()
+    const { min, max } = u.scales.x
+
+    u.over.dispatchEvent(
+      new MouseEvent("mousedown", { clientX: edgeX(1), clientY: 100, button: 0, bubbles: true })
+    )
+    document.dispatchEvent(new MouseEvent("mousemove", { clientX: 1000, clientY: 100 }))
+    expect(getRange()).toEqual([marked[0], max])
+    document.dispatchEvent(new MouseEvent("mouseup", { clientX: 1000, clientY: 100 }))
+    expect(getRange()).toEqual([marked[0], max])
+
+    u.over.dispatchEvent(
+      new MouseEvent("mousedown", { clientX: edgeX(0), clientY: 100, button: 0, bubbles: true })
+    )
+    document.dispatchEvent(new MouseEvent("mousemove", { clientX: -200, clientY: 100 }))
+    expect(getRange()).toEqual([min, max])
+    document.dispatchEvent(new MouseEvent("mouseup", { clientX: -200, clientY: 100 }))
+    expect(getRange()).toEqual([min, max])
+    expect(events).toEqual(["markRange", "markRange"])
+
+    teardown()
+  })
+
+  it("lets document mousedown listeners see an edge mousedown", async () => {
+    const { events, drag, edgeX, teardown } = await mount()
+    const seen = []
+    const onDocumentDown = () => seen.push(true)
+    document.addEventListener("mousedown", onDocumentDown)
+
+    drag(edgeX(1), edgeX(1) + 40)
+    document.removeEventListener("mousedown", onDocumentDown)
+
+    expect(seen).toHaveLength(1)
+    expect(events).toEqual(["markRange"])
+
+    teardown()
+  })
+
+  it("starts no modifier switch or uPlot select from an edge mousedown", async () => {
+    const { sdk, chart, u, events, edgeX, secondsAt, getRange, teardown } = await mount({
+      navigation: "select",
+    })
+    sdk.on("highlightEnd", () => events.push("highlightEnd"))
+
+    u.over.dispatchEvent(
+      new MouseEvent("mousedown", {
+        clientX: edgeX(1),
+        clientY: 100,
+        button: 0,
+        altKey: true,
+        bubbles: true,
+      })
+    )
+    expect(chart.getAttribute("navigation")).toBe("select")
+    expect(chart.getAttribute("prevNavigation")).toBeFalsy()
+
+    u.over.dispatchEvent(new MouseEvent("mousemove", { clientX: edgeX(1) + 40, clientY: 150 }))
+    document.dispatchEvent(new MouseEvent("mousemove", { clientX: edgeX(1) + 40, clientY: 150 }))
+    document.dispatchEvent(new MouseEvent("mouseup", { clientX: edgeX(1) + 40, clientY: 150 }))
+
+    expect(getRange()).toEqual([marked[0], secondsAt(edgeX(1) + 40)])
+    expect(events).toEqual(["markRange"])
+    expect(u.select.width).toBe(0)
+
+    teardown()
+  })
+
+  it("ends the drag silently when the highlight is removed mid-drag", async () => {
+    const { chart, u, events, edgeX, teardown } = await mount()
+
+    u.over.dispatchEvent(
+      new MouseEvent("mousedown", { clientX: edgeX(1), clientY: 100, button: 0, bubbles: true })
+    )
+    document.dispatchEvent(new MouseEvent("mousemove", { clientX: edgeX(1) + 20, clientY: 100 }))
+    chart.updateAttribute("overlays", {})
+    document.dispatchEvent(new MouseEvent("mousemove", { clientX: edgeX(1) + 40, clientY: 100 }))
+    expect(chart.getAttribute("overlays")).toEqual({})
+
+    document.dispatchEvent(new MouseEvent("mouseup", { clientX: edgeX(1) + 40, clientY: 100 }))
+    expect(chart.getAttribute("overlays")).toEqual({})
+    expect(events).toEqual([])
+
+    teardown()
+  })
+
+  it("ends a touch edge drag silently when the highlight is removed mid-drag", async () => {
+    const { chart, u, events, edgeX, teardown } = await mount()
+
+    u.over.dispatchEvent(touchEvent("touchstart", edgeX(1)))
+    u.over.dispatchEvent(touchEvent("touchmove", edgeX(1) + 20))
+    chart.updateAttribute("overlays", {})
+    u.over.dispatchEvent(touchEvent("touchmove", edgeX(1) + 40))
+    u.over.dispatchEvent(touchEvent("touchend", edgeX(1) + 40))
+
+    expect(chart.getAttribute("overlays")).toEqual({})
+    expect(events).toEqual([])
+
+    teardown()
+  })
+
+  it("restores nothing on unmount when the highlight was removed mid-drag", async () => {
+    const { chart, u, edgeX, teardown } = await mount()
+
+    u.over.dispatchEvent(
+      new MouseEvent("mousedown", { clientX: edgeX(1), clientY: 100, button: 0, bubbles: true })
+    )
+    document.dispatchEvent(new MouseEvent("mousemove", { clientX: edgeX(1) + 20, clientY: 100 }))
+    chart.updateAttribute("overlays", {})
+
+    teardown()
+    expect(chart.getAttribute("overlays")).toEqual({})
+  })
+
+  it("starts no edge drag from a mousedown on the axis below an edge", async () => {
+    const { u, events, edgeX, getRange, teardown } = await mount()
+
+    u.over.parentNode.dispatchEvent(
+      new MouseEvent("mousedown", { clientX: edgeX(1), clientY: 320, button: 0, bubbles: true })
+    )
+    document.dispatchEvent(new MouseEvent("mousemove", { clientX: edgeX(1) + 40, clientY: 320 }))
+    document.dispatchEvent(new MouseEvent("mouseup", { clientX: edgeX(1) + 40, clientY: 320 }))
+
+    expect(getRange()).toEqual(marked)
+    expect(events).toEqual([])
+
+    teardown()
+  })
+
+  it("starts no edge drag from a touch outside the plot area", async () => {
+    const { u, events, edgeX, getRange, teardown } = await mount()
+
+    u.over.dispatchEvent(touchEvent("touchstart", edgeX(1), 320))
+    u.over.dispatchEvent(touchEvent("touchmove", edgeX(1) + 40, 320))
+    u.over.dispatchEvent(touchEvent("touchend", edgeX(1) + 40, 320))
+
+    expect(getRange()).toEqual(marked)
+    expect(events).toEqual(["panStart"])
+
+    teardown()
+  })
+
+  it("restores the range on touchcancel and handles the next touch normally", async () => {
+    const { u, events, edgeX, getRange, teardown } = await mount()
+
+    u.over.dispatchEvent(touchEvent("touchstart", edgeX(1)))
+    u.over.dispatchEvent(touchEvent("touchmove", edgeX(1) + 40))
+    u.over.dispatchEvent(touchEvent("touchcancel", edgeX(1) + 40))
+
+    expect(getRange()).toEqual(marked)
+
+    u.over.dispatchEvent(touchEvent("touchstart", 100))
+    u.over.dispatchEvent(touchEvent("touchmove", 140))
+    u.over.dispatchEvent(touchEvent("touchend", 140))
+
+    expect(getRange()).toEqual(marked)
+    expect(events).toEqual(["panStart"])
+
+    teardown()
+  })
+
+  it("keeps the edge cursor off while a pan drag passes over an edge", async () => {
+    const { u, edgeX, teardown } = await mount()
+    u.over.style.cursor = "crosshair"
+
+    u.over.dispatchEvent(
+      new MouseEvent("mousedown", { clientX: 100, clientY: 100, button: 0, bubbles: true })
+    )
+    u.over.dispatchEvent(
+      new MouseEvent("mousemove", { clientX: edgeX(0) + 2, clientY: 100, buttons: 1 })
+    )
+    expect(u.over.style.cursor).toBe("crosshair")
+
+    document.dispatchEvent(new MouseEvent("mouseup", { clientX: edgeX(0) + 2, clientY: 100 }))
+    teardown()
+  })
+
+  it("pins the same snapped timestamp on a touch tap as a mouse click", async () => {
+    const tapX = 300
+    const withClosestRow = chart => {
+      chart.getClosestRow = timestamp => {
+        const { data } = chart.getPayload()
+        let closest = 0
+        data.forEach((row, index) => {
+          if (Math.abs(row[0] - timestamp) < Math.abs(data[closest][0] - timestamp)) closest = index
+        })
+        return closest
+      }
+    }
+
+    const mouse = await mount({ overlays: {} })
+    withClosestRow(mouse.chart)
+    mouse.u.over.dispatchEvent(
+      new MouseEvent("mousedown", { clientX: tapX, clientY: 100, button: 0 })
+    )
+    document.dispatchEvent(new MouseEvent("mouseup", { clientX: tapX, clientY: 100 }))
+    const clicked = mouse.chart.getAttribute("draftAnnotation").timestamp
+    const raw = mouse.u.posToVal(tapX, "x")
+    mouse.teardown()
+
+    const touch = await mount({ overlays: {} })
+    withClosestRow(touch.chart)
+    touch.u.over.dispatchEvent(touchEvent("touchstart", tapX))
+    touch.u.over.dispatchEvent(touchEvent("touchend", tapX))
+
+    expect(clicked).not.toBe(raw)
+    expect(touch.chart.getAttribute("draftAnnotation").timestamp).toBe(clicked)
+
+    touch.teardown()
   })
 })
 
@@ -2379,6 +2590,27 @@ describe("uplotChart modifier-key navigation switching (dygraph parity)", () => 
     expect(chart.getAttribute("prevNavigation")).toBeNull()
     expect(chart.getAttribute("enabledHover")).toBe(true)
     expect(chart.getAttribute("highlighting")).toBe(false)
+
+    teardown()
+  })
+
+  it("restores pan when the Mark range toggle is turned off after a Shift+drag", async () => {
+    const { chart, u, teardown } = await mount({ markRange: true })
+    enter(u)
+
+    chart.updateAttribute("navigation", "highlight")
+
+    down(u, { shiftKey: true })
+    expect(chart.getAttribute("navigation")).toBe("select")
+    expect(chart.getAttribute("prevNavigation")).toBe("highlight")
+
+    up()
+    await flushTimers()
+    expect(chart.getAttribute("navigation")).toBe("highlight")
+
+    chart.updateAttribute("navigation", "pan")
+    expect(chart.getAttribute("navigation")).toBe("pan")
+    expect(chart.getAttribute("prevNavigation")).toBeNull()
 
     teardown()
   })
