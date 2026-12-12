@@ -1,0 +1,188 @@
+import { act, screen, within } from "@testing-library/react"
+import "@testing-library/jest-dom"
+import { makeTestChart, renderWithChart } from "@jest/testUtilities"
+import systemLoadLine from "../../../../../fixtures/systemLoadLine"
+import { Line } from "@/components/line"
+
+const after = 1729763400
+const before = 1729763460
+const wide = 800
+const narrow = 400
+
+const hostActions = onSelect => [
+  { id: "explain", label: "Explain this period", onSelect: onSelect.explain },
+  { id: "share", label: "Share this period", onSelect: onSelect.share },
+]
+
+const tick = () => new Promise(resolve => setTimeout(resolve, 0))
+const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve))
+
+const renderBar = async ({ range = [after, before], width = wide, attributes = {} } = {}) => {
+  const { chart } = makeTestChart({
+    attributes: {
+      designFlavour: "modern",
+      focused: false,
+      overlays: { highlight: { type: "highlight", range } },
+      ...attributes,
+    },
+  })
+  await act(async () => {
+    chart.doneFetch(systemLoadLine[0])
+    await tick()
+  })
+  const result = renderWithChart(<Line />, { chart })
+  await act(tick)
+
+  chart.getUI().getChartWidth = () => width
+  chart.getUI().getXAxisRange = () => [range[0] * 1000, range[1] * 1000]
+  await act(nextFrame)
+
+  act(() => {
+    chart.getUI().trigger("overlayedAreaChanged:highlight", { from: 10, width: 100 })
+  })
+
+  return result
+}
+
+const periodOf = (chart, [start, end]) =>
+  `${chart.formatTime(start * 1000)}–${chart.formatTime(end * 1000)}`
+
+describe("range bar", () => {
+  it("stays on screen while the chart is not focused", async () => {
+    await renderBar({ attributes: { rangeActions: () => [] } })
+
+    expect(screen.getByTestId("range-bar")).toBeInTheDocument()
+  })
+
+  it("names the period as start–end without the Range caption", async () => {
+    const { chart } = await renderBar({ attributes: { rangeActions: () => [] } })
+
+    expect(screen.getByTestId("range-bar-period")).toHaveTextContent(
+      periodOf(chart, [after, before])
+    )
+    expect(screen.queryByText("Range")).not.toBeInTheDocument()
+  })
+
+  it("offers the host actions then Zoom to the period, in that order", async () => {
+    const onSelect = { explain: jest.fn(), share: jest.fn() }
+    const { chart } = await renderBar({ attributes: { rangeActions: () => hostActions(onSelect) } })
+
+    const labels = ["explain", "share", "zoom"].map(
+      id => screen.getByTestId(`range-bar-action-${id}`).textContent
+    )
+
+    expect(labels).toEqual([
+      "Explain this period",
+      "Share this period",
+      `Zoom to ${periodOf(chart, [after, before])}`,
+    ])
+  })
+
+  it("calls a host action's onSelect once with no arguments", async () => {
+    const onSelect = { explain: jest.fn(), share: jest.fn() }
+    const { user } = await renderBar({ attributes: { rangeActions: () => hostActions(onSelect) } })
+
+    await user.click(screen.getByTestId("range-bar-action-explain"))
+
+    expect(onSelect.explain).toHaveBeenCalledTimes(1)
+    expect(onSelect.explain).toHaveBeenCalledWith()
+    expect(onSelect.share).not.toHaveBeenCalled()
+  })
+
+  it("passes the chart, the range in seconds and the period to rangeActions", async () => {
+    const rangeActions = jest.fn(() => [])
+    const { chart } = await renderBar({ attributes: { rangeActions } })
+
+    expect(rangeActions).toHaveBeenLastCalledWith({
+      chart,
+      range: [after, before],
+      period: periodOf(chart, [after, before]),
+    })
+  })
+
+  it("offers only Zoom to the period when the host has no actions", async () => {
+    const { chart } = await renderBar({ attributes: { rangeActions: () => [] } })
+
+    const actions = screen.getAllByTestId(/^range-bar-action-/)
+
+    expect(actions).toHaveLength(1)
+    expect(actions[0]).toHaveTextContent(`Zoom to ${periodOf(chart, [after, before])}`)
+  })
+
+  it("zooms to the range like the zoom-in button", async () => {
+    const { chart, user } = await renderBar({ attributes: { rangeActions: () => [] } })
+
+    await user.click(screen.getByTestId("range-bar-action-zoom"))
+
+    expect(chart.getAttribute("after")).toBe(after)
+    expect(chart.getAttribute("before")).toBe(before)
+    expect(chart.getAttribute("overlays").highlight).toBeUndefined()
+  })
+
+  it("does not show the correlation button", async () => {
+    await renderBar({ attributes: { rangeActions: () => [], hasCorrelation: true, focused: true } })
+
+    expect(screen.queryByTestId("highlight-correlations")).not.toBeInTheDocument()
+  })
+
+  it("folds the actions into a menu behind the period on a narrow chart", async () => {
+    const onSelect = { explain: jest.fn(), share: jest.fn() }
+    const { chart, user } = await renderBar({
+      width: narrow,
+      attributes: { rangeActions: () => hostActions(onSelect) },
+    })
+
+    expect(screen.queryByTestId(/^range-bar-action-/)).not.toBeInTheDocument()
+
+    await user.click(screen.getByTestId("range-bar-period"))
+
+    const menu = screen.getByTestId("range-bar-menu")
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map(item => item.textContent)
+    ).toEqual([
+      "Explain this period",
+      "Share this period",
+      `Zoom to ${periodOf(chart, [after, before])}`,
+    ])
+  })
+
+  it("closes the narrow menu after an action is chosen", async () => {
+    const onSelect = { explain: jest.fn(), share: jest.fn() }
+    const { user } = await renderBar({
+      width: narrow,
+      attributes: { rangeActions: () => hostActions(onSelect) },
+    })
+
+    await user.click(screen.getByTestId("range-bar-period"))
+    await user.click(screen.getByTestId("range-bar-action-share"))
+
+    expect(onSelect.share).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId("range-bar-menu")).not.toBeInTheDocument()
+  })
+
+  it("shows both dates when the range spans two days", async () => {
+    const range = [after, after + 86400]
+    const { chart } = await renderBar({ range, attributes: { rangeActions: () => [] } })
+
+    const stamp = seconds =>
+      `${chart.formatDate(seconds * 1000)} ${chart.formatTime(seconds * 1000)}`
+
+    expect(screen.getByTestId("range-bar-period")).toHaveTextContent(
+      `${stamp(range[0])}–${stamp(range[1])}`
+    )
+  })
+
+  it("keeps the old bar, shown only while focused, when rangeActions is null", async () => {
+    const { chart } = await renderBar()
+
+    expect(screen.queryByTestId("range-bar")).not.toBeInTheDocument()
+    expect(screen.queryByText("Range")).not.toBeInTheDocument()
+
+    act(() => chart.updateAttribute("focused", true))
+
+    expect(screen.getByText("Range")).toBeInTheDocument()
+    expect(screen.queryByTestId("range-bar")).not.toBeInTheDocument()
+  })
+})
