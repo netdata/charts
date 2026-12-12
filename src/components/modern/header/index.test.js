@@ -508,6 +508,34 @@ describe("Modern More menu", () => {
     expect(screen.queryByTestId("chartHeaderToolbox-zoomReset")).not.toBeInTheDocument()
   })
 
+  it("offers a Mark range pin that toggles the highlight navigation", async () => {
+    const { user, chart } = await renderModern({ focused: true, markRange: true })
+    const mark = screen.getByTestId("chartHeaderToolbox-markRange")
+
+    expect(mark).toHaveAttribute("aria-label", "Mark range (Drag to mark a range (Alt+drag))")
+    expect(mark).toHaveAttribute("aria-pressed", "false")
+
+    await user.click(mark)
+    expect(chart.getAttribute("navigation")).toBe("highlight")
+    expect(mark).toHaveAttribute("aria-pressed", "true")
+
+    await user.click(mark)
+    expect(chart.getAttribute("navigation")).toBe("pan")
+    expect(mark).toHaveAttribute("aria-pressed", "false")
+  })
+
+  it("hides the Mark range pin by default", async () => {
+    await renderModern({ focused: true })
+
+    expect(screen.queryByTestId("chartHeaderToolbox-markRange")).not.toBeInTheDocument()
+  })
+
+  it("hides the Mark range pin when navigation is disabled", async () => {
+    await renderModern({ focused: true, markRange: true, enabledNavigation: false })
+
+    expect(screen.queryByTestId("chartHeaderToolbox-markRange")).not.toBeInTheDocument()
+  })
+
   it("toggles chart info from the Info pin and shows it pressed", async () => {
     const { user, chart } = await renderModern({ focused: true })
     const info = screen.getByTestId("chartHeaderToolbox-information")
