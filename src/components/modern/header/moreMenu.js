@@ -9,7 +9,7 @@ import {
   useVisibleDimensionIds,
 } from "@/components/provider"
 import filterIcon from "@netdata/netdata-ui/dist/components/icon/assets/filter.svg"
-import highlightAreaIcon from "@netdata/netdata-ui/dist/components/icon/assets/highlight_area.svg"
+import selectedAreaIcon from "@netdata/netdata-ui/dist/components/icon/assets/selected_area.svg"
 import zoomResetIcon from "@netdata/netdata-ui/dist/components/icon/assets/zoom_reset.svg"
 import Information from "@/components/toolbox/information"
 import { useIsHeatmap } from "@/helpers/heatmap"
@@ -225,7 +225,7 @@ const builtInItems = [
     id: "markRange",
     group: rootGroupId,
     order: 25,
-    pin: { icon: highlightAreaIcon, testId: "chartHeaderToolbox-markRange", order: 25 },
+    pin: { icon: selectedAreaIcon, testId: "chartHeaderToolbox-markRange", order: 25 },
     useItem: () => {
       const markRange = useAttributeValue("markRange")
       const enabledNavigation = useAttributeValue("enabledNavigation")
