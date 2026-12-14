@@ -11,8 +11,10 @@ import {
   useAttributeValue,
   useChart,
   useChartUI,
+  useForceUpdate,
   useFormatDate,
   useFormatTime,
+  useImmediateListener,
 } from "@/components/provider"
 import clearClickedPoint from "@/helpers/clearClickedPoint"
 import rangeAroundPoint from "@/helpers/rangeAroundPoint"
@@ -36,12 +38,21 @@ const Action = ({ label, svg, ...rest }) => (
   </Tooltip>
 )
 
-const MarkAction = ({ range }) => {
+const getMarkableRange = (ui, timestamp) => {
+  const visible = ui.getXAxisRange()
+
+  if (!visible) return null
+
+  return rangeAroundPoint({ at: timestamp, after: visible[0] / 1000, before: visible[1] / 1000 })
+}
+
+const MarkAction = ({ range, timestamp }) => {
   const chart = useChart()
+  const ui = useChartUI()
   const period = usePeriodText(range)
 
   const mark = () => {
-    chart.markRange(range)
+    chart.markRange(getMarkableRange(ui, timestamp) || range)
     clearClickedPoint(chart)
   }
 
@@ -62,11 +73,14 @@ const MarkAction = ({ range }) => {
 
 const useMarkableRange = timestamp => {
   const markRange = useAttributeValue("markRange")
-  const visible = useChartUI().getXAxisRange()
+  const ui = useChartUI()
+  const forceUpdate = useForceUpdate()
 
-  if (!markRange || !visible) return null
+  useImmediateListener(() => ui.on("rendered", forceUpdate), [ui])
 
-  return rangeAroundPoint({ at: timestamp, after: visible[0] / 1000, before: visible[1] / 1000 })
+  if (!markRange) return null
+
+  return getMarkableRange(ui, timestamp)
 }
 
 const ClickActions = ({ annotation }) => {
@@ -89,7 +103,7 @@ const ClickActions = ({ annotation }) => {
       <TextNano color="textLite" whiteSpace="nowrap">{`${date} • ${time}`}</TextNano>
       <Divider />
       <Flex alignItems="center" gap={0.5}>
-        {markableRange && <MarkAction range={markableRange} />}
+        {markableRange && <MarkAction range={markableRange} timestamp={annotation.timestamp} />}
         {canCreateAnnotations && (
           <Action
             label="Add annotation"

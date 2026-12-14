@@ -44,6 +44,26 @@ describe("click actions mark range", () => {
     expect(chart.getAttribute("clickX")).toBeNull()
   })
 
+  it("names the range of the current window after a zoom", () => {
+    const { chart } = renderBar({ markRange: true })
+
+    chart.getUI().getXAxisRange = () => [700 * 1000, 1300 * 1000]
+    act(() => chart.getUI().trigger("rendered"))
+
+    expect(screen.getByTestId("click-actions-mark")).toHaveTextContent(
+      `Mark ${periodOf(chart, [950, 1050])}`
+    )
+  })
+
+  it("marks the range of the window visible at click time", () => {
+    const { chart } = renderBar({ markRange: true })
+
+    chart.getUI().getXAxisRange = () => [700 * 1000, 1300 * 1000]
+    act(() => fireEvent.click(screen.getByTestId("click-actions-mark")))
+
+    expect(chart.getAttribute("overlays").highlight.range).toEqual([950, 1050])
+  })
+
   it("is absent when no range can be built", () => {
     const { chart } = makeTestChart({
       attributes: {
