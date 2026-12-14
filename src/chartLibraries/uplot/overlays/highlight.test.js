@@ -118,6 +118,25 @@ describe("uplot highlight overlay", () => {
     teardown()
   })
 
+  it("emits a zero-width area on the window edge for an out-of-window range when rangeActions is a function", async () => {
+    const { instance, teardown } = await mountUplot(
+      { highlight: { type: "highlight", range: [after - 9000, after - 8000] } },
+      { rangeActions: () => [] }
+    )
+
+    let area
+    instance.on("overlayedAreaChanged:highlight", next => (area = next))
+
+    highlight(instance, "highlight")
+    await nextFrame()
+
+    const { left: plotLeft } = instance.getPlotArea()
+    expect(area.width).toBe(0)
+    expect(area.from).toBeCloseTo(plotLeft, 0)
+
+    teardown()
+  })
+
   it("does not emit or throw when the range is missing", async () => {
     const { instance, teardown } = await mountUplot({
       highlight: { type: "highlight" },

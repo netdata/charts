@@ -174,6 +174,31 @@ describe("range bar", () => {
     )
   })
 
+  it("stays in the DOM while the marked range is outside the visible window", async () => {
+    const { chart } = makeTestChart({
+      attributes: { designFlavour: "modern", chartLibrary: "uplot", rangeActions: () => [] },
+    })
+    await act(async () => {
+      chart.doneFetch(systemLoadLine[0])
+      await tick()
+    })
+    renderWithChart(<Line />, { chart })
+    await act(tick)
+
+    const [windowAfter] = chart.getUI().getXAxisRange()
+    const range = [windowAfter / 1000 - 600, windowAfter / 1000 - 300]
+    act(() =>
+      chart.updateAttribute("overlays", {
+        ...chart.getAttribute("overlays"),
+        highlight: { type: "highlight", range },
+      })
+    )
+    await act(nextFrame)
+    await act(nextFrame)
+
+    expect(screen.getByTestId("range-bar")).toBeInTheDocument()
+  })
+
   it("keeps the old bar, shown only while focused, when rangeActions is null", async () => {
     const { chart } = await renderBar()
 

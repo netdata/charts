@@ -30,6 +30,7 @@ const AlarmRangeOverlay = ({ id, ...rest }) => (
 
 const HighlightOverlay = ({ id, uiName, ...rest }) => {
   const sparkline = useAttributeValue("sparkline")
+  const rangeActions = useAttributeValue("rangeActions")
 
   if (sparkline) return null
 
@@ -39,6 +40,7 @@ const HighlightOverlay = ({ id, uiName, ...rest }) => {
       align={alignment.elementRight}
       bottom="25px"
       right={100}
+      inside={typeof rangeActions === "function"}
       uiName={uiName}
       {...rest}
       noEvents
