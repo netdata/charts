@@ -1700,6 +1700,9 @@ export default (sdk, chart) => {
     const findTouch = (touches, id) =>
       Array.from(touches || []).find(touch => touch.identifier === id)
 
+    const isFreshGesture = event =>
+      Array.from(event.touches).every(touch => findTouch(event.changedTouches, touch.identifier))
+
     const finishTouchEdgeDrag = commit => {
       activeGestures.delete(finishTouchEdgeDrag)
       const drag = touchEdgeDrag
@@ -1719,6 +1722,8 @@ export default (sdk, chart) => {
       if (!touch) return
 
       event.preventDefault()
+
+      if (touchEdgeSpent && isFreshGesture(event)) touchEdgeSpent = false
 
       if (touchEdgeDrag || touchEdgeSpent) return
 
@@ -2145,6 +2150,7 @@ export default (sdk, chart) => {
       chart.onAttributeChange("draftAnnotation", overlays.toggle),
       chart.onAttributeChange("enabledAnnotations", overlays.toggle),
       chart.onAttributeChange("highlightOpacity", overlays.toggle),
+      chart.onAttributeChange("rangeActions", overlays.toggle),
       chart.onAttributeChange("selectedLegendDimensions", rebuild),
       chart.onAttributeChange("chartType", rebuild),
       chart.onAttributeChange("stepPlot", rebuild),

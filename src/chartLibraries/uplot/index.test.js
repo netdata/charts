@@ -2289,6 +2289,26 @@ describe("uplotChart marked range edge drag", () => {
     teardown()
   })
 
+  it("handles the first fresh touch after a second finger outside the chart lifts", async () => {
+    const { u, events, edgeX, teardown } = await mount()
+    const a = { id: 1, x: edgeX(1) }
+    const outside = { id: 2, x: 900 }
+    const fresh = { id: 3, x: 100 }
+    const freshMoved = { id: 3, x: 140 }
+
+    u.over.dispatchEvent(fingerEvent("touchstart", [a], [a]))
+    u.over.dispatchEvent(fingerEvent("touchend", [outside], [a]))
+    events.length = 0
+
+    u.over.dispatchEvent(fingerEvent("touchstart", [fresh], [fresh]))
+    u.over.dispatchEvent(fingerEvent("touchmove", [freshMoved], [freshMoved]))
+    u.over.dispatchEvent(fingerEvent("touchend", [], [freshMoved]))
+
+    expect(events).toEqual(["panStart"])
+
+    teardown()
+  })
+
   it("follows only the finger that started the touch edge drag", async () => {
     const { u, events, edgeX, secondsAt, getRange, teardown } = await mount()
     const a = { id: 1, x: edgeX(1) }

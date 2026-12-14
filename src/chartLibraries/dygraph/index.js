@@ -217,6 +217,7 @@ export default (sdk, chart) => {
       chart.onAttributeChange("draftAnnotation", overlays.toggle),
       chart.onAttributeChange("enabledAnnotations", overlays.toggle),
       chart.onAttributeChange("highlightOpacity", overlays.toggle),
+      chart.onAttributeChange("rangeActions", overlays.toggle),
       chart.onAttributeChange("theme", (nextTheme, prevTheme) => {
         element.classList.remove(prevTheme)
         element.classList.add(nextTheme)
