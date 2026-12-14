@@ -162,6 +162,53 @@ describe("range bar", () => {
     expect(screen.queryByTestId("range-bar-menu")).not.toBeInTheDocument()
   })
 
+  describe("when the bar changes size", () => {
+    const observers = []
+    const OriginalResizeObserver = window.ResizeObserver
+    const offsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetWidth")
+
+    beforeEach(() => {
+      window.ResizeObserver = class {
+        constructor(callback) {
+          this.callback = callback
+          observers.push(this)
+        }
+        observe() {}
+        disconnect() {
+          observers.splice(observers.indexOf(this), 1)
+        }
+      }
+      Object.defineProperty(HTMLElement.prototype, "offsetWidth", {
+        configurable: true,
+        get() {
+          if (this.dataset.testid !== "range-bar") return 0
+          return this.querySelector('[data-testid^="range-bar-action-"]') ? 600 : 150
+        },
+      })
+    })
+
+    afterEach(() => {
+      window.ResizeObserver = OriginalResizeObserver
+      Object.defineProperty(HTMLElement.prototype, "offsetWidth", offsetWidth)
+      observers.length = 0
+    })
+
+    it("keeps the wide bar inside the chart after a narrow chart widens", async () => {
+      const { chart } = await renderBar({
+        width: narrow,
+        attributes: { rangeActions: () => hostActions({}) },
+      })
+
+      chart.getUI().getChartWidth = () => 900
+      act(() => {
+        chart.getUI().trigger("overlayedAreaChanged:highlight", { from: 10, width: 100 })
+      })
+      act(() => observers.forEach(observer => observer.callback([])))
+
+      expect(screen.getByTestId("range-bar").parentElement.style.right).toBe("calc(100% - 600px)")
+    })
+  })
+
   it("shows both dates when the range spans two days", async () => {
     const range = [after, after + 86400]
     const { chart } = await renderBar({ range, attributes: { rangeActions: () => [] } })

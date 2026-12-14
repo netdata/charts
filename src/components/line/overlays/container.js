@@ -69,6 +69,7 @@ const getHorizontalPosition = (align = alignment.elementMiddle, chart, area, ele
 
 const Container = ({ id, align, right = 0, inside, fixed, children, uiName, ...rest }) => {
   const ref = useRef()
+  const areaRef = useRef()
   const [area, setArea] = useState()
   const chart = useChart()
   const ui = useChartUI(uiName)
@@ -93,6 +94,7 @@ const Container = ({ id, align, right = 0, inside, fixed, children, uiName, ...r
     () =>
       !fixed &&
       ui.on(`overlayedAreaChanged:${id}`, area => {
+        areaRef.current = area
         updateRight(area)
         setArea(s => (!!s !== !!area ? area : s))
       }),
@@ -100,6 +102,16 @@ const Container = ({ id, align, right = 0, inside, fixed, children, uiName, ...r
   )
 
   useLayoutEffect(() => !fixed && updateRight(area), [area])
+
+  useLayoutEffect(() => {
+    const element = ref.current?.firstChild
+    if (fixed || !inside || !element) return
+
+    const observer = new ResizeObserver(() => updateRight(areaRef.current))
+    observer.observe(element)
+
+    return () => observer.disconnect()
+  }, [chart, ui, uiName, fixed, align, right, inside, area])
 
   if (!area && !fixed) return null
 
