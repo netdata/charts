@@ -1979,6 +1979,20 @@ describe("uplotChart marked range edge drag", () => {
     return event
   }
 
+  const fingerEvent = (type, touches, changed) => {
+    const event = new Event(type, { bubbles: true, cancelable: true })
+    const toTouch = ({ id, x }) => ({
+      identifier: id,
+      clientX: x,
+      clientY: 100,
+      pageX: x,
+      pageY: 100,
+    })
+    event.touches = touches.map(toTouch)
+    event.changedTouches = changed.map(toTouch)
+    return event
+  }
+
   const mount = async (attributes = {}) => {
     const { sdk, chart } = makeTestChart({
       attributes: {
@@ -2257,6 +2271,45 @@ describe("uplotChart marked range edge drag", () => {
     teardown()
   })
 
+  it("ends a touch edge drag when its finger lifts, ignoring a second finger", async () => {
+    const { u, events, edgeX, getRange, teardown } = await mount()
+    const a = { id: 1, x: edgeX(1) }
+    const b = { id: 2, x: 100 }
+    const bMoved = { id: 2, x: 104 }
+
+    u.over.dispatchEvent(fingerEvent("touchstart", [a], [a]))
+    u.over.dispatchEvent(fingerEvent("touchstart", [a, b], [b]))
+    u.over.dispatchEvent(fingerEvent("touchend", [b], [a]))
+    u.over.dispatchEvent(fingerEvent("touchmove", [bMoved], [bMoved]))
+    u.over.dispatchEvent(fingerEvent("touchend", [], [bMoved]))
+
+    expect(getRange()).toEqual(marked)
+    expect(events).toEqual([])
+
+    teardown()
+  })
+
+  it("follows only the finger that started the touch edge drag", async () => {
+    const { u, events, edgeX, secondsAt, getRange, teardown } = await mount()
+    const a = { id: 1, x: edgeX(1) }
+    const aMoved = { id: 1, x: edgeX(1) + 40 }
+    const b = { id: 2, x: 100 }
+    const bMoved = { id: 2, x: 160 }
+
+    u.over.dispatchEvent(fingerEvent("touchstart", [a], [a]))
+    u.over.dispatchEvent(fingerEvent("touchstart", [b, a], [b]))
+    u.over.dispatchEvent(fingerEvent("touchmove", [bMoved, a], [bMoved]))
+    expect(getRange()).toEqual(marked)
+
+    u.over.dispatchEvent(fingerEvent("touchmove", [bMoved, aMoved], [aMoved]))
+    u.over.dispatchEvent(fingerEvent("touchend", [bMoved], [aMoved]))
+
+    expect(getRange()).toEqual([marked[0], secondsAt(edgeX(1) + 40)])
+    expect(events).toEqual(["markRange"])
+
+    teardown()
+  })
+
   it("ends a touch edge drag silently when the highlight is removed mid-drag", async () => {
     const { chart, u, events, edgeX, teardown } = await mount()
 
@@ -2350,33 +2403,71 @@ describe("uplotChart marked range edge drag", () => {
 
   it("pins the same snapped timestamp on a touch tap as a mouse click", async () => {
     const tapX = 300
-    const withClosestRow = chart => {
-      chart.getClosestRow = timestamp => {
-        const { data } = chart.getPayload()
-        let closest = 0
-        data.forEach((row, index) => {
-          if (Math.abs(row[0] - timestamp) < Math.abs(data[closest][0] - timestamp)) closest = index
-        })
-        return closest
+
+    const mountFetched = async () => {
+      const payload = makePayload({
+        context: "tap.snap",
+        title: "Tap",
+        unit: "u",
+        dimensions: [{ id: "value", values: makeWave({ center: 10, amplitude: 5 }) }],
+      })
+      const { after: payloadAfter, before: payloadBefore } = payload.view
+      const { sdk, chart } = makeTestChart({
+        attributes: {
+          chartType: "line",
+          chartLibrary: "uplot",
+          navigation: "pan",
+          markRange: true,
+          after: payloadAfter,
+          before: payloadBefore,
+          overlays: {},
+        },
+      })
+      chart.doneFetch(payload)
+      await new Promise(resolve => setTimeout(resolve, 0))
+
+      const instance = uplotChart(sdk, chart)
+      const element = document.createElement("div")
+      element.style.width = "800px"
+      element.style.height = "300px"
+      document.body.appendChild(element)
+      instance.mount(element)
+      await Promise.resolve()
+      await Promise.resolve()
+
+      const u = instance.getUPlot()
+      u.over.getBoundingClientRect = () => ({
+        left: 0,
+        top: 0,
+        width: 800,
+        height: 300,
+        right: 800,
+        bottom: 300,
+      })
+
+      return {
+        chart,
+        u,
+        teardown: () => (instance.unmount(), document.body.removeChild(element)),
       }
     }
 
-    const mouse = await mount({ overlays: {} })
-    withClosestRow(mouse.chart)
+    const mouse = await mountFetched()
     mouse.u.over.dispatchEvent(
       new MouseEvent("mousedown", { clientX: tapX, clientY: 100, button: 0 })
     )
     document.dispatchEvent(new MouseEvent("mouseup", { clientX: tapX, clientY: 100 }))
     const clicked = mouse.chart.getAttribute("draftAnnotation").timestamp
     const raw = mouse.u.posToVal(tapX, "x")
+    const rowTimestamps = mouse.chart.getPayload().data.map(([timestamp]) => timestamp)
     mouse.teardown()
 
-    const touch = await mount({ overlays: {} })
-    withClosestRow(touch.chart)
+    const touch = await mountFetched()
     touch.u.over.dispatchEvent(touchEvent("touchstart", tapX))
     touch.u.over.dispatchEvent(touchEvent("touchend", tapX))
 
     expect(clicked).not.toBe(raw)
+    expect(rowTimestamps).toContain(clicked * 1000)
     expect(touch.chart.getAttribute("draftAnnotation").timestamp).toBe(clicked)
 
     touch.teardown()

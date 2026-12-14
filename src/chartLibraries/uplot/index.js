@@ -1693,7 +1693,12 @@ export default (sdk, chart) => {
     }
 
     let touchEdgeDrag = null
+    let touchEdgeId = null
     let touchEdgeX = 0
+    let touchEdgeSpent = false
+
+    const findTouch = (touches, id) =>
+      Array.from(touches || []).find(touch => touch.identifier === id)
 
     const finishTouchEdgeDrag = commit => {
       activeGestures.delete(finishTouchEdgeDrag)
@@ -1702,8 +1707,9 @@ export default (sdk, chart) => {
       drag.end(touchEdgeX, commit)
     }
 
-    const onTouchCancel = () => {
+    const onTouchCancel = event => {
       if (touchEdgeDrag) finishTouchEdgeDrag(false)
+      touchEdgeSpent = !!event.touches?.length
     }
 
     const onTouchStart = event => {
@@ -1714,13 +1720,14 @@ export default (sdk, chart) => {
 
       event.preventDefault()
 
-      if (touchEdgeDrag) return
+      if (touchEdgeDrag || touchEdgeSpent) return
 
       const edgeIndex =
         event.touches.length === 1
           ? hitRangeEdge(touch.clientX, touch.clientY, edgeHitPx.touch)
           : null
       if (edgeIndex !== null) {
+        touchEdgeId = touch.identifier
         touchEdgeX = touch.clientX
         touchEdgeDrag = startEdgeDrag(edgeIndex, touch.clientX)
         activeGestures.add(finishTouchEdgeDrag)
@@ -1752,8 +1759,13 @@ export default (sdk, chart) => {
 
       event.preventDefault()
 
+      if (touchEdgeSpent) return
+
       if (touchEdgeDrag) {
-        touchEdgeX = touch.clientX
+        const edgeTouch = findTouch(event.touches, touchEdgeId)
+        if (!edgeTouch) return
+
+        touchEdgeX = edgeTouch.clientX
         touchEdgeDrag.move(touchEdgeX)
         return
       }
@@ -1792,8 +1804,16 @@ export default (sdk, chart) => {
 
       event.preventDefault()
 
+      if (touchEdgeSpent) {
+        touchEdgeSpent = event.touches.length > 0
+        return
+      }
+
       if (touchEdgeDrag) {
-        if (event.touches.length === 0) finishTouchEdgeDrag(true)
+        if (!findTouch(event.changedTouches, touchEdgeId)) return
+
+        touchEdgeSpent = event.touches.length > 0
+        finishTouchEdgeDrag(true)
         return
       }
 
