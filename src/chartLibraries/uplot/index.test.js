@@ -2609,6 +2609,21 @@ describe("uplotChart modifier-key navigation switching (dygraph parity)", () => 
     teardown()
   })
 
+  it("restores an empty navigation after a modifier gesture", async () => {
+    const { chart, u, teardown } = await mount({ navigation: "" })
+    enter(u)
+
+    down(u, { shiftKey: true })
+    expect(chart.getAttribute("navigation")).toBe("select")
+
+    up()
+    await flushTimers()
+    expect(chart.getAttribute("navigation")).toBe("")
+    expect(chart.getAttribute("prevNavigation")).toBeNull()
+
+    teardown()
+  })
+
   it("captures the real base navigation in prevNavigation across a second switch", async () => {
     const { chart, u, teardown } = await mount()
     enter(u)

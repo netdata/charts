@@ -39,7 +39,7 @@ export default chartUI => {
     document.removeEventListener("mouseup", mouseup)
     setTimeout(() => {
       const navigation = chartUI.chart.getAttribute("prevNavigation")
-      if (navigation) updateNavigation(navigation, null)
+      if (typeof navigation === "string") updateNavigation(navigation, null)
     })
   }
 

@@ -1911,7 +1911,7 @@ export default (sdk, chart) => {
       const current = chart.getAttribute("navigation")
       if (current === navigation) return
 
-      const prevNavigation = chart.getAttribute("prevNavigation") || current
+      const prevNavigation = chart.getAttribute("prevNavigation") ?? current
       if (isSelectNavigation(navigation)) selectEnded = false
       chart.updateAttributes({ navigation, prevNavigation })
       document.addEventListener("mouseup", onModifierUp)
@@ -1919,7 +1919,7 @@ export default (sdk, chart) => {
 
     const restoreNavigation = () => {
       const prevNavigation = chart.getAttribute("prevNavigation")
-      if (prevNavigation)
+      if (typeof prevNavigation === "string")
         chart.updateAttributes({ navigation: prevNavigation, prevNavigation: null })
     }
 
