@@ -64,6 +64,17 @@ describe("click actions mark range", () => {
     expect(chart.getAttribute("overlays").highlight.range).toEqual([950, 1050])
   })
 
+  it("leaves the mark and the pin alone when the window moved past the range", () => {
+    const { chart } = renderBar({ markRange: true })
+
+    chart.getUI().getXAxisRange = () => [1200 * 1000, 1800 * 1000]
+    act(() => fireEvent.click(screen.getByTestId("click-actions-mark")))
+
+    expect(chart.getAttribute("overlays").highlight).toBeUndefined()
+    expect(chart.getAttribute("clickX")).toEqual([timestamp * 1000, null])
+    expect(chart.getAttribute("draftAnnotation")).toMatchObject({ timestamp })
+  })
+
   it("is absent when no range can be built", () => {
     const { chart } = makeTestChart({
       attributes: {

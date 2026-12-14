@@ -52,7 +52,11 @@ const MarkAction = ({ range, timestamp }) => {
   const period = usePeriodText(range)
 
   const mark = () => {
-    chart.markRange(getMarkableRange(ui, timestamp) || range)
+    const markable = getMarkableRange(ui, timestamp)
+
+    if (!markable) return
+
+    chart.markRange(markable)
     clearClickedPoint(chart)
   }
 
