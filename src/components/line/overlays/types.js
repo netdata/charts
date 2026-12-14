@@ -28,14 +28,24 @@ const AlarmRangeOverlay = ({ id, ...rest }) => (
   </Container>
 )
 
-const HighlightOverlay = ({ id, ...rest }) => {
+const HighlightOverlay = ({ id, uiName, ...rest }) => {
   const sparkline = useAttributeValue("sparkline")
+  const rangeActions = useAttributeValue("rangeActions")
 
   if (sparkline) return null
 
   return (
-    <Container id={id} align={alignment.elementRight} bottom="25px" right={100} {...rest} noEvents>
-      <Highlight id={id} />
+    <Container
+      id={id}
+      align={alignment.elementRight}
+      bottom="25px"
+      right={100}
+      inside={typeof rangeActions === "function"}
+      uiName={uiName}
+      {...rest}
+      noEvents
+    >
+      <Highlight id={id} uiName={uiName} />
     </Container>
   )
 }

@@ -22,6 +22,9 @@ export const getSideRight = ({ from, chartWidth, elementWidth, gap = sideGap }) 
   return Math.min(Math.max(right, elementWidth), chartWidth)
 }
 
+export const getInsideRight = ({ right, chartWidth, elementWidth }) =>
+  Math.min(Math.max(right, elementWidth), chartWidth)
+
 const calcByAlignment = {
   [alignment.chartMiddle]: ({ from, chartWidth, element }) => [
     60,
@@ -64,8 +67,9 @@ const getHorizontalPosition = (align = alignment.elementMiddle, chart, area, ele
   return calcAlignment({ from, width, chartWidth, element })
 }
 
-const Container = ({ id, align, right = 0, fixed, children, uiName, ...rest }) => {
+const Container = ({ id, align, right = 0, inside, fixed, children, uiName, ...rest }) => {
   const ref = useRef()
+  const areaRef = useRef()
   const [area, setArea] = useState()
   const chart = useChart()
   const ui = useChartUI(uiName)
@@ -75,20 +79,39 @@ const Container = ({ id, align, right = 0, fixed, children, uiName, ...rest }) =
 
     const [, calculatedRight] = getHorizontalPosition(align, chart, area, ref.current, uiName)
 
-    ref.current.style.right = `calc(100% - ${calculatedRight + right}px)`
+    const position = inside
+      ? getInsideRight({
+          right: calculatedRight + right,
+          chartWidth: chart.getUI(uiName).getChartWidth(),
+          elementWidth: ref.current.firstChild?.offsetWidth || 0,
+        })
+      : calculatedRight + right
+
+    ref.current.style.right = `calc(100% - ${position}px)`
   }
 
   useLayoutEffect(
     () =>
       !fixed &&
       ui.on(`overlayedAreaChanged:${id}`, area => {
+        areaRef.current = area
         updateRight(area)
         setArea(s => (!!s !== !!area ? area : s))
       }),
-    [chart, ui, uiName, id, fixed, align, right]
+    [chart, ui, uiName, id, fixed, align, right, inside]
   )
 
   useLayoutEffect(() => !fixed && updateRight(area), [area])
+
+  useLayoutEffect(() => {
+    const element = ref.current?.firstChild
+    if (fixed || !inside || !element) return
+
+    const observer = new ResizeObserver(() => updateRight(areaRef.current))
+    observer.observe(element)
+
+    return () => observer.disconnect()
+  }, [chart, ui, uiName, fixed, align, right, inside, area])
 
   if (!area && !fixed) return null
 

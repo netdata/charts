@@ -260,3 +260,22 @@ test("toggling annotations or highlight opacity redraws the dygraph canvas", asy
     teardown()
   }
 })
+
+test("toggling rangeActions re-runs the off-window highlight overlay", async () => {
+  const { chart, ui, teardown } = await mount({
+    overlays: { highlight: { type: "highlight", range: [after - 600, after - 300] } },
+  })
+  try {
+    const areas = []
+    const off = ui.on("overlayedAreaChanged:highlight", area => areas.push(area))
+    chart.updateAttribute("rangeActions", () => [])
+    await nextFrame()
+    expect(areas.at(-1)).toEqual(expect.objectContaining({ from: expect.any(Number) }))
+    chart.updateAttribute("rangeActions", null)
+    await nextFrame()
+    expect(areas.at(-1)).toBeUndefined()
+    off()
+  } finally {
+    teardown()
+  }
+})

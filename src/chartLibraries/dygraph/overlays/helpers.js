@@ -1,10 +1,16 @@
-import { getArea as getNeutralArea } from "@/chartLibraries/helpers/overlayArea"
+import {
+  getArea as getNeutralArea,
+  getEdgeArea as getNeutralEdgeArea,
+} from "@/chartLibraries/helpers/overlayArea"
 
-export const getArea = (dygraph, range) =>
-  getNeutralArea(
-    { getXAxisRange: () => dygraph.xAxisRange(), getXCoord: tsMs => dygraph.toDomXCoord(tsMs) },
-    range
-  )
+const toNeutral = dygraph => ({
+  getXAxisRange: () => dygraph.xAxisRange(),
+  getXCoord: tsMs => dygraph.toDomXCoord(tsMs),
+})
+
+export const getArea = (dygraph, range) => getNeutralArea(toNeutral(dygraph), range)
+
+export const getEdgeArea = (dygraph, range) => getNeutralEdgeArea(toNeutral(dygraph), range)
 
 export const trigger = (chartUI, id, area) =>
   requestAnimationFrame(() => chartUI.trigger(`overlayedAreaChanged:${id}`, area))

@@ -1,4 +1,4 @@
-import { getArea } from "./overlayArea"
+import { getArea, getEdgeArea } from "./overlayArea"
 
 const stubChartUI = ({ windowMs, coordOf }) => ({
   getXAxisRange: () => windowMs,
@@ -35,5 +35,24 @@ describe("overlayArea getArea", () => {
     })
 
     expect(getArea(chartUI, [10, 20])).toBeNull()
+  })
+})
+
+describe("overlayArea getEdgeArea", () => {
+  const chartUI = stubChartUI({
+    windowMs: [1000000, 2000000],
+    coordOf: tsMs => 50 + (tsMs - 1000000) / 1000,
+  })
+
+  it("sits on the left edge of the window when the range lies before it", () => {
+    expect(getEdgeArea(chartUI, [10, 20])).toEqual({ from: 50, to: 50, width: 0 })
+  })
+
+  it("sits on the right edge of the window when the range lies after it", () => {
+    expect(getEdgeArea(chartUI, [3000, 4000])).toEqual({ from: 1050, to: 1050, width: 0 })
+  })
+
+  it("returns null without a window", () => {
+    expect(getEdgeArea(stubChartUI({ windowMs: null, coordOf: tsMs => tsMs }), [10, 20])).toBeNull()
   })
 })

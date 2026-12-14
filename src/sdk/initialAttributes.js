@@ -178,6 +178,8 @@ export default {
   scopeCombines: null,
   scopeFilterRemove: false,
   rowAction: null,
+  markRange: false,
+  rangeActions: null,
   anomalyPillClick: false,
   attentionClick: false,
   hideName: false,

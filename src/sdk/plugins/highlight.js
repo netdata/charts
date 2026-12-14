@@ -26,9 +26,7 @@ export default sdk => {
     })
   })
 
-  const offEnd = sdk.on("highlightEnd", (chart, range) => {
-    if (chart.getAttribute("navigation") !== "highlight") return
-
+  const applyRange = (chart, range) => {
     const isLive = chart.getAttribute("after") < 0
     const now = Math.floor(Date.now() / 1000)
 
@@ -44,10 +42,19 @@ export default sdk => {
         ...(freeze && { after: now + after, before: now }),
       })
     })
+  }
+
+  const offEnd = sdk.on("highlightEnd", (chart, range) => {
+    if (chart.getAttribute("navigation") !== "highlight") return
+
+    applyRange(chart, range)
   })
+
+  const offMark = sdk.on("markRange", applyRange)
 
   return () => {
     offStart()
     offEnd()
+    offMark()
   }
 }

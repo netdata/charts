@@ -420,6 +420,8 @@ export default ({
     return selectedNodes.filter(nodeId => dataNodeIds.includes(nodeId))
   }
 
+  node.markRange = range => sdk.trigger("markRange", node, range)
+
   const destroy = () => {
     if (!node) return
 

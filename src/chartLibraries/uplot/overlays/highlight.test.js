@@ -118,6 +118,25 @@ describe("uplot highlight overlay", () => {
     teardown()
   })
 
+  it("emits a zero-width area on the window edge for an out-of-window range when rangeActions is a function", async () => {
+    const { instance, teardown } = await mountUplot(
+      { highlight: { type: "highlight", range: [after - 9000, after - 8000] } },
+      { rangeActions: () => [] }
+    )
+
+    let area
+    instance.on("overlayedAreaChanged:highlight", next => (area = next))
+
+    highlight(instance, "highlight")
+    await nextFrame()
+
+    const { left: plotLeft } = instance.getPlotArea()
+    expect(area.width).toBe(0)
+    expect(area.from).toBeCloseTo(plotLeft, 0)
+
+    teardown()
+  })
+
   it("does not emit or throw when the range is missing", async () => {
     const { instance, teardown } = await mountUplot({
       highlight: { type: "highlight" },
@@ -150,6 +169,36 @@ describe("uplot highlight overlay", () => {
     expect(
       events.filter(event => event.type === "fillStyle").map(event => event.props.value)
     ).toContain("rgba(18, 52, 86, 0.12)")
+    teardown()
+  })
+
+  const edgeStroke = events => ({
+    lineWidths: events.filter(event => event.type === "lineWidth").map(event => event.props.value),
+    dashes: events.filter(event => event.type === "setLineDash").map(event => event.props.segments),
+  })
+
+  it("draws both edges as solid 2px grips when markRange is on", async () => {
+    const { instance, teardown } = await mountUplot(
+      { highlight: { type: "highlight", range: [after + 60, after + 300] } },
+      { markRange: true }
+    )
+    const ctx = instance.getUPlot().ctx
+    ctx.__clearEvents()
+    highlight(instance, "highlight")
+
+    expect(edgeStroke(ctx.__getEvents())).toEqual({ lineWidths: [2], dashes: [[]] })
+    teardown()
+  })
+
+  it("keeps the dashed 1px edges when markRange is off", async () => {
+    const { instance, teardown } = await mountUplot({
+      highlight: { type: "highlight", range: [after + 60, after + 300] },
+    })
+    const ctx = instance.getUPlot().ctx
+    ctx.__clearEvents()
+    highlight(instance, "highlight")
+
+    expect(edgeStroke(ctx.__getEvents())).toEqual({ lineWidths: [1], dashes: [[2, 7]] })
     teardown()
   })
 })

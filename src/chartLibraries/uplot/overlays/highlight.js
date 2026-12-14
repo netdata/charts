@@ -1,6 +1,11 @@
 import { withAlpha } from "@/chartLibraries/helpers/color"
 import { applyHighlightOpacity } from "@/chartLibraries/helpers/highlightOpacity"
-import { trigger, getArea } from "./helpers"
+import { trigger, getArea, getEdgeArea } from "./helpers"
+
+const edgeStyles = {
+  grip: { dash: [], lineWidth: 2 },
+  dashed: { dash: [2, 7], lineWidth: 1 },
+}
 
 export default (chartUI, id) => {
   const overlays = chartUI.chart.getAttribute("overlays")
@@ -15,7 +20,14 @@ export default (chartUI, id) => {
 
   const area = getArea(chartUI, range)
 
-  if (!area) return trigger(chartUI, id)
+  if (!area)
+    return trigger(
+      chartUI,
+      id,
+      typeof chartUI.chart.getAttribute("rangeActions") === "function"
+        ? getEdgeArea(chartUI, range)
+        : undefined
+    )
 
   const { from, width } = area
 
@@ -34,8 +46,9 @@ export default (chartUI, id) => {
   ctx.rect(from, top, 0, h - 1)
   ctx.rect(from + width, top, 0, h - 1)
   ctx.fill()
-  ctx.setLineDash([2, 7])
-  ctx.lineWidth = 1
+  const edge = chartUI.chart.getAttribute("markRange") ? edgeStyles.grip : edgeStyles.dashed
+  ctx.setLineDash(edge.dash)
+  ctx.lineWidth = edge.lineWidth
   ctx.strokeStyle = color
   ctx.stroke()
 
