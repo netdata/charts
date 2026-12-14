@@ -1,14 +1,7 @@
-import styled from "styled-components"
-import { Flex, TextNano } from "@netdata/netdata-ui"
-import correlationsIcon from "@netdata/netdata-ui/dist/components/icon/assets/correlations.svg"
-import Icon, { Button } from "@/components/icon"
+import { Flex } from "@netdata/netdata-ui"
 import Tooltip from "@/components/tooltip"
-import { useChart, useAttributeValue } from "@/components/provider"
-import { getDateDiff } from "@/components/line/indicators"
-
-const CorrelationButton = styled(Button)`
-  pointer-events: all;
-`
+import { useChart } from "@/components/provider"
+import { Item } from "@/components/modern/menu"
 
 const minTimeframe = 15
 
@@ -17,41 +10,31 @@ const validatePeriodSelected = total => {
   return ""
 }
 
-export const Period = ({ id }) => {
-  const overlays = useAttributeValue("overlays")
-  const { range } = overlays[id]
-
-  const [after, before] = range
-  const dateDiff = getDateDiff(after, before)
-
-  return <TextNano strong>{dateDiff}</TextNano>
-}
-
-const Correlation = ({ id }) => {
-  const overlays = useAttributeValue("overlays")
-  const { range } = overlays[id]
-
-  const [after, before] = range
-
-  const total = before - after
-  const errorMessage = validatePeriodSelected(total)
-
+const CorrelationItem = ({ range, onClose }) => {
   const chart = useChart()
+  const [after, before] = range
+  const errorMessage = validatePeriodSelected(before - after)
+
   return (
     <Tooltip
-      content={errorMessage ? `Metrics correlation: ${errorMessage}` : "Run metrics correlation"}
+      content={errorMessage && `Metrics correlation: ${errorMessage}`}
+      data-toolbox={chart.getId()}
     >
-      <Flex>
-        <CorrelationButton
+      <Flex column>
+        <Item
           data-track={chart.track("metrics-correlation")}
-          icon={<Icon svg={correlationsIcon} size="20px" />}
-          onClick={() => chart.sdk.trigger("correlation", chart, range)}
-          data-testid="highlight-correlations"
+          data-testid="highlight-action-correlation"
           disabled={!!errorMessage}
-        />
+          onClick={() => {
+            onClose()
+            chart.sdk.trigger("correlation", chart, range)
+          }}
+        >
+          Metrics correlation
+        </Item>
       </Flex>
     </Tooltip>
   )
 }
 
-export default Correlation
+export default CorrelationItem

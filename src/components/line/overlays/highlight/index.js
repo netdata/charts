@@ -1,49 +1,122 @@
-import { memo } from "react"
-import { Flex, TextNano } from "@netdata/netdata-ui"
-import Correlation, { Period } from "./correlation"
-import RangeBar from "./rangeBar"
+import { memo, useState } from "react"
+import styled from "styled-components"
+import { Drop, Flex, TextNano } from "@netdata/netdata-ui"
+import moreIcon from "@netdata/netdata-ui/dist/components/icon/assets/more.svg"
+import Icon, { Button } from "@/components/icon"
+import { useAttributeValue, useChart } from "@/components/provider"
+import {
+  Divider as MenuDivider,
+  Item,
+  Panel,
+  dropProps,
+  useMenuNavigation,
+} from "@/components/modern/menu"
+import { getDateDiff } from "@/components/line/indicators"
+import CorrelationItem from "./correlation"
 import { StyledHighlight, Divider } from "./surface"
-import { useAttributeValue } from "@/components/provider"
+import usePeriodText from "./usePeriodText"
+import { zoomToRange } from "./zoomIn"
 
 export { Divider }
 
-const HighlightPeriod = memo(props => {
-  return (
-    <Flex column gap={[0.5]}>
-      <TextNano strong textTransform="uppercase" color="textLite">
-        Range
-      </TextNano>
-      <Period {...props} />
-    </Flex>
-  )
-})
+const MoreButton = styled(Button)`
+  pointer-events: all;
+`
 
-const FocusedHighlight = ({ id, correlationProps }) => {
+const RangeMenu = ({ id, target, range, period, onClose }) => {
+  const chart = useChart()
+  const rangeActions = useAttributeValue("rangeActions")
   const hasCorrelation = useAttributeValue("hasCorrelation")
-  const focused = useAttributeValue("focused")
+  const { ref, onKeyDown } = useMenuNavigation("highlight-actions-menu")
 
-  if (!focused) return null
+  const hostActions =
+    (typeof rangeActions === "function" && rangeActions({ chart, range, period })) || []
+
+  const chartActions = [
+    { id: "zoom", label: "Zoom to selection", onSelect: () => zoomToRange(chart, id) },
+    { id: "clear", label: "Clear highlight", onSelect: () => chart.markRange(null) },
+  ]
+
+  const renderItem = action => (
+    <Item
+      key={action.id}
+      data-testid={`highlight-action-${action.id}`}
+      onClick={() => {
+        onClose()
+        action.onSelect()
+      }}
+    >
+      {action.label}
+    </Item>
+  )
 
   return (
-    <StyledHighlight>
-      <HighlightPeriod id={id} />
-      {hasCorrelation ? (
-        <>
-          <Divider />
-          <Correlation id={id} {...correlationProps} />
-        </>
-      ) : null}
-    </StyledHighlight>
+    <Drop
+      target={target}
+      onEsc={onClose}
+      onClickOutside={onClose}
+      data-toolbox={chart.getId()}
+      {...dropProps}
+      align={{ bottom: "top", right: "right" }}
+      margin={[0, 0, 1]}
+      stretch={false}
+    >
+      <Panel ref={ref} role="menu" data-testid="highlight-actions-menu" onKeyDown={onKeyDown}>
+        {hostActions.map(renderItem)}
+        {hasCorrelation && <CorrelationItem range={range} onClose={onClose} />}
+        {(hostActions.length > 0 || hasCorrelation) && <MenuDivider />}
+        {chartActions.map(renderItem)}
+      </Panel>
+    </Drop>
   )
 }
 
-const Highlight = ({ id, uiName, correlationProps }) => {
-  const rangeActions = useAttributeValue("rangeActions")
+const Highlight = ({ id }) => {
+  const focused = useAttributeValue("focused")
+  const overlays = useAttributeValue("overlays")
+  const range = overlays[id]?.range
+  const period = usePeriodText(range || [0, 0])
+  const [target, setTarget] = useState(null)
+  const [open, setOpen] = useState(false)
 
-  if (typeof rangeActions === "function")
-    return <RangeBar id={id} uiName={uiName} rangeActions={rangeActions} />
+  if (!focused && open) setOpen(false)
 
-  return <FocusedHighlight id={id} correlationProps={correlationProps} />
+  if (!range || !focused) return null
+
+  const [after, before] = range
+
+  return (
+    <StyledHighlight>
+      <Flex column gap={0.5}>
+        <TextNano strong color="textLite">
+          <TextNano as="span" strong textTransform="uppercase" color="textLite">
+            Range
+          </TextNano>
+          {` · ${getDateDiff(after, before)}`}
+        </TextNano>
+        <TextNano strong>{period}</TextNano>
+      </Flex>
+      <Divider />
+      <MoreButton
+        ref={setTarget}
+        icon={<Icon svg={moreIcon} size="20px" />}
+        title="Range actions"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        data-testid="highlight-actions"
+      />
+      {open && target && (
+        <RangeMenu
+          id={id}
+          target={target}
+          range={range}
+          period={period}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </StyledHighlight>
+  )
 }
 
 export default memo(Highlight)

@@ -1,6 +1,6 @@
 import { withAlpha } from "@/chartLibraries/helpers/color"
 import { applyHighlightOpacity } from "@/chartLibraries/helpers/highlightOpacity"
-import { trigger, getArea, getEdgeArea } from "./helpers"
+import { trigger, getArea } from "./helpers"
 
 export default (chartUI, id) => {
   const overlays = chartUI.chart.getAttribute("overlays")
@@ -15,14 +15,7 @@ export default (chartUI, id) => {
 
   const area = getArea(dygraph, range)
 
-  if (!area)
-    return trigger(
-      chartUI,
-      id,
-      typeof chartUI.chart.getAttribute("rangeActions") === "function"
-        ? getEdgeArea(dygraph, range)
-        : undefined
-    )
+  if (!area) return trigger(chartUI, id)
 
   const { from, width } = area
 

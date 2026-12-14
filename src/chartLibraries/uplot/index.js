@@ -2150,7 +2150,6 @@ export default (sdk, chart) => {
       chart.onAttributeChange("draftAnnotation", overlays.toggle),
       chart.onAttributeChange("enabledAnnotations", overlays.toggle),
       chart.onAttributeChange("highlightOpacity", overlays.toggle),
-      chart.onAttributeChange("rangeActions", overlays.toggle),
       chart.onAttributeChange("selectedLegendDimensions", rebuild),
       chart.onAttributeChange("chartType", rebuild),
       chart.onAttributeChange("stepPlot", rebuild),
