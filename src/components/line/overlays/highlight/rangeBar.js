@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useState } from "react"
+import { memo, useLayoutEffect, useRef, useState } from "react"
 import styled from "styled-components"
 import { Button, Drop, TextNano } from "@netdata/netdata-ui"
 import { useAttributeValue, useChart, useChartUI } from "@/components/provider"
@@ -29,6 +29,32 @@ const useChartWidth = (id, uiName) => {
   )
 
   return width
+}
+
+const useFitsWideBar = ({ ref, width, labels }) => {
+  const [measured, setMeasured] = useState({ labels, width: 0 })
+  const wideWidth = measured.labels === labels ? measured.width : 0
+  const fits = width >= Math.max(narrowWidth, wideWidth)
+
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!fits || !element) return
+
+    const measure = () =>
+      setMeasured(prev =>
+        prev.labels === labels && prev.width === element.offsetWidth
+          ? prev
+          : { labels, width: element.offsetWidth }
+      )
+    measure()
+
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+
+    return () => observer.disconnect()
+  }, [fits, labels])
+
+  return fits
 }
 
 const useActions = ({ id, range, period, rangeActions }) => {
@@ -116,11 +142,13 @@ const RangeBar = ({ id, uiName, rangeActions }) => {
   const period = usePeriodText(range)
   const actions = useActions({ id, range, period, rangeActions })
   const width = useChartWidth(id, uiName)
+  const ref = useRef()
+  const labels = [period, ...actions.map(action => action.label)].join("\n")
 
-  const Layout = width < narrowWidth ? NarrowRangeBar : WideRangeBar
+  const Layout = useFitsWideBar({ ref, width, labels }) ? WideRangeBar : NarrowRangeBar
 
   return (
-    <StyledHighlight data-testid="range-bar">
+    <StyledHighlight ref={ref} data-testid="range-bar">
       <Layout period={period} actions={actions} />
     </StyledHighlight>
   )

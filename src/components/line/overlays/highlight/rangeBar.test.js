@@ -209,6 +209,89 @@ describe("range bar", () => {
     })
   })
 
+  describe("when the wide bar is wider than the chart", () => {
+    const offsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetWidth")
+    let wideBarWidth
+
+    const resizeChart = (chart, width) => {
+      chart.getUI().getChartWidth = () => width
+      act(() => {
+        chart.getUI().trigger("overlayedAreaChanged:highlight", { from: 10, width: 100 })
+      })
+    }
+
+    const actionIds = () =>
+      screen.queryAllByTestId(/^range-bar-action-/).map(action => action.dataset.testid)
+
+    beforeEach(() => {
+      Object.defineProperty(HTMLElement.prototype, "offsetWidth", {
+        configurable: true,
+        get() {
+          if (this.dataset.testid !== "range-bar") return 0
+          return this.querySelector('[data-testid^="range-bar-action-"]') ? wideBarWidth : 150
+        },
+      })
+    })
+
+    afterEach(() => {
+      Object.defineProperty(HTMLElement.prototype, "offsetWidth", offsetWidth)
+    })
+
+    it("folds the actions into the menu when the wide bar does not fit", async () => {
+      wideBarWidth = 698
+      await renderBar({ width: 613, attributes: { rangeActions: () => hostActions({}) } })
+
+      expect(actionIds()).toEqual([])
+      expect(screen.getByTestId("range-bar-period")).toHaveAttribute("aria-haspopup", "menu")
+    })
+
+    it("shows every action again once the chart is wide enough for the wide bar", async () => {
+      wideBarWidth = 698
+      const { chart } = await renderBar({
+        width: 613,
+        attributes: { rangeActions: () => hostActions({}) },
+      })
+      expect(actionIds()).toEqual([])
+
+      resizeChart(chart, 914)
+
+      expect(actionIds()).toEqual([
+        "range-bar-action-explain",
+        "range-bar-action-share",
+        "range-bar-action-zoom",
+      ])
+    })
+
+    it("keeps the wide bar when it fits a chart wider than the narrow limit", async () => {
+      wideBarWidth = 500
+      await renderBar({ width: 613, attributes: { rangeActions: () => hostActions({}) } })
+
+      expect(actionIds()).toEqual([
+        "range-bar-action-explain",
+        "range-bar-action-share",
+        "range-bar-action-zoom",
+      ])
+    })
+
+    it("measures the wide bar again when its labels change", async () => {
+      wideBarWidth = 698
+      const { chart } = await renderBar({
+        width: 613,
+        attributes: { rangeActions: () => hostActions({}) },
+      })
+      expect(actionIds()).toEqual([])
+
+      wideBarWidth = 500
+      act(() =>
+        chart.updateAttribute("overlays", {
+          highlight: { type: "highlight", range: [after, after + 86400] },
+        })
+      )
+
+      expect(actionIds()).toHaveLength(3)
+    })
+  })
+
   it("shows both dates when the range spans two days", async () => {
     const range = [after, after + 86400]
     const { chart } = await renderBar({ range, attributes: { rangeActions: () => [] } })
