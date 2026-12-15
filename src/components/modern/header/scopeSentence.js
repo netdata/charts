@@ -164,7 +164,7 @@ const addMember = (values, id, name, index) => {
   else values.set(id, { name, series: [index] })
 }
 
-const groupsOf = ({ ids, names, grouped, scopeCombines, dimensions, nodeNameOf }) => {
+const groupsOf = ({ ids, names, grouped, scopeCombines, dimensions, nodeNameOf, labelNameOf }) => {
   const instanceName = scopeCombines?.nounSingular || "instance"
   const dimensionValues = new Map()
   const keyValues = new Map()
@@ -183,7 +183,8 @@ const groupsOf = ({ ids, names, grouped, scopeCombines, dimensions, nodeNameOf }
       const key = groupKeyOf(by, instanceName)
       if (!keyValues.has(key)) keyValues.set(key, new Map())
       keyGroupings.set(key, by)
-      const name = by === "node" ? nodeNameOf(idPart, namePart) : namePart
+      let name = by === "node" ? nodeNameOf(idPart, namePart) : namePart
+      if (by.startsWith(labelGroupPrefix)) name = labelNameOf?.(id, part, key) ?? name
       addMember(keyValues.get(key), idPart, name, index)
     })
   })
@@ -227,6 +228,7 @@ export const linesOf = ({
   scopeCombines,
   dimensions,
   nodeNameOf = nameAsIs,
+  labelNameOf,
   totals,
 }) => {
   if (isDimensionGrouping(grouped))
@@ -243,6 +245,7 @@ export const linesOf = ({
     scopeCombines,
     dimensions,
     nodeNameOf,
+    labelNameOf,
   })
   const members = membersOf(groups.keyValues.values().next().value)
 

@@ -1236,6 +1236,31 @@ describe("Modern dimensions", () => {
     expect(chart.isDimensionVisible(first)).toBe(false)
   })
 
+  it("refreshes the open search and name order when only grouped labels change", async () => {
+    const payload = alias => {
+      const data = manyPayload(12)
+      const view = data.view.dimensions
+      view.grouped_by = ["label:device"]
+      view.labels = { alias: view.ids.map(id => (id === "dim1" ? [alias] : [])) }
+      return data
+    }
+    const { user, chart } = await renderLoaded(
+      { focused: true, dimensionsSort: "nameAsc", groupByLabelDisplay: { device: ["alias"] } },
+      payload("Alpha")
+    )
+    await openDimensions(user)
+    await user.type(screen.getByTestId("chartMore-dimensions-search"), "Alpha")
+    expect(screen.getAllByTestId("chartMore-dimension")).toHaveLength(1)
+    expect(chart.getDimensionIds()[0]).toBe("dim1")
+
+    await act(async () => {
+      chart.doneFetch(payload("Zulu"))
+      await new Promise(resolve => setTimeout(resolve, 0))
+    })
+    expect(screen.queryAllByTestId("chartMore-dimension")).toHaveLength(0)
+    expect(chart.getDimensionIds().at(-1)).toBe("dim1")
+  })
+
   describe("dimension search with a node alias", () => {
     const renderAliased = async nodesById => {
       const { user, chart } = await renderLoaded({ focused: true }, manyPayload(12))

@@ -277,6 +277,22 @@ describe("Modern scope line sentence", () => {
       expect(getComputedStyle(separator).whiteSpace).toBe("pre-wrap")
     })
 
+    it("lists the same preferred label values as the legend, counting original keys once", async () => {
+      const payload = payloadOf({
+        dimensions: groupedSeries(["reads", "writes"], sameMembers(["sda", "sdb"])),
+        groupedBy: ["dimension", "label:device"],
+        summaryDimensions: ["reads", "writes"],
+      })
+      payload.view.dimensions.labels = {
+        alias: [["Root, OS"], ["Backup"], ["Root, OS"], ["Backup"]],
+      }
+      await renderLine({
+        attributes: { groupBy: ["dimension", "label"], groupByLabelDisplay: { device: ["alias"] } },
+        payload,
+      })
+      expect(screen.getByTestId("chartScope-members").textContent).toBe("Root, OS, Backup")
+    })
+
     it("names the label values once when grouped by dimension and a label", async () => {
       await renderLine({
         attributes: { groupBy: ["dimension", "label"], groupByLabel: ["device"] },

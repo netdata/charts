@@ -382,31 +382,54 @@ export default (chart, sdk) => {
     return `${namePart.slice(0, -suffix.length)}@${getNodeDisplayName(chart, nodeId, rawNodeName)}`
   }
 
-  const aliasNodeNames = (id, rawName) => {
-    if (!chart.getAttribute("nodesById")) return rawName
+  const aliasGroupNames = (id, rawName, grouped, series, compact = false) => {
+    if (!series) {
+      if (!chart.getAttribute("nodesById")) return rawName
+      if (!grouped?.some(group => group === "node" || group === "instance")) return rawName
+    }
 
-    const grouped = chart.getAttribute("viewDimensions")?.grouped
-    if (!grouped?.some(grouping => grouping === "node" || grouping === "instance")) return rawName
-
-    const idParts = id.split(",")
-    const nameParts = rawName.split(",")
+    const idParts = series?.parts ?? id.split(",")
+    const nameParts = series?.nameParts ?? rawName.split(",")
     if (idParts.length !== grouped.length || nameParts.length !== grouped.length) return rawName
 
-    return nameParts
-      .map((namePart, index) => aliasNodePart(grouped[index], idParts[index], namePart))
-      .join(",")
+    const parts = nameParts.map((name, index) => {
+      const entry = series?.names.get(index)
+      if (entry) return compact ? entry.legend || entry.name : entry.name
+      if (grouped[index] === "node" && series?.nodeDisplay) return series.nodeDisplay.name
+      return aliasNodePart(grouped[index], idParts[index], name)
+    })
+    if (compact && series.nodeDisplay?.legend) {
+      parts.splice(grouped.indexOf("node"), 1)
+      parts.unshift(series.nodeDisplay.legend)
+    }
+    return parts.join(",")
   }
 
   let previousView
   let previousDisplay
+  let previousNodesById
+  let previousNodes
   let groupedTable
   const getGroupedTable = () => {
-    const display = chart.getAttribute("groupByLabelDisplay")
-    const view = chart.getAttribute("viewDimensions")
-    if (previousView !== view || previousDisplay !== display) {
-      groupedTable = isEmpty(display) ? null : makeGroupedTable(view, display)
+    const {
+      groupByLabelDisplay: display,
+      viewDimensions: view,
+      nodesById,
+      nodes,
+    } = chart.getAttributes()
+    if (
+      previousView !== view ||
+      previousDisplay !== display ||
+      previousNodesById !== nodesById ||
+      previousNodes !== nodes
+    ) {
+      groupedTable = isEmpty(display)
+        ? null
+        : makeGroupedTable(view, display, (node, name) => getNodeDisplayName(chart, node, name))
       previousView = view
       previousDisplay = display
+      previousNodesById = nodesById
+      previousNodes = nodes
     }
     return groupedTable
   }
@@ -439,23 +462,32 @@ export default (chart, sdk) => {
     if (!viewDimensions?.names) return ""
 
     const rawName = viewDimensions.names[dimensionsById[id]] || id
-    let dimName = alias ? aliasNodeNames(id, rawName) : rawName
+    const grouped = viewDimensions.grouped
+    const hasPart = !isNaN(partIndex)
+    const series =
+      hasPart || (alias && grouped?.some(group => group.startsWith("label:")))
+        ? getGroupedTable()?.get(id)
+        : null
 
-    if (!isNaN(partIndex)) {
-      const series = getGroupedTable()?.get(id)
-      const entry = series?.names.get(partIndex)
+    if (hasPart && series) {
+      const entry = series.names.get(partIndex)
       if (entry) return alias ? entry.name : entry.raw
-      const group = viewDimensions.grouped?.[partIndex]
-      if (series && group?.startsWith("label:")) return series.parts[partIndex]
-      if (series && group === "node") {
+      const group = grouped[partIndex]
+      if (group?.startsWith("label:")) return series.parts[partIndex]
+      if (group === "node") {
         const node = series.node
         const rawNode =
           getNodeRawName(chart, node) ||
-          dimName.split(",").at(partIndex - viewDimensions.grouped.length)
+          rawName.split(",").at(partIndex - viewDimensions.grouped.length)
         return alias ? getNodeDisplayName(chart, node, rawNode) : rawNode
       }
-      dimName = dimName.split(",")?.[partIndex] ?? dimName
+      const name = series.nameParts?.[partIndex]
+      if (name !== undefined)
+        return alias ? aliasNodePart(group, series.parts[partIndex], name) : name
     }
+
+    let dimName = alias ? aliasGroupNames(id, rawName, grouped, series) : rawName
+    if (hasPart) dimName = dimName.split(",")[partIndex] ?? dimName
 
     if (isHeatmap(chart)) return formatHeatmapLabel(withoutPrefix(dimName), chart.getHeatmapScale())
 
@@ -465,6 +497,12 @@ export default (chart, sdk) => {
   chart.getRawDimensionName = (id, partIndex) => getName(id, partIndex, false)
 
   chart.getDimensionName = (id, partIndex) => getName(id, partIndex, true)
+
+  chart.getLegendLabel = id => {
+    const series = getGroupedTable()?.get(id)
+    if (series?.nameParts && series.hasCompactLabel)
+      return aliasGroupNames(id, "", chart.getDimensionGroups(), series, true)
+  }
 
   chart.getDimensionPriority = id => {
     const viewDimensions = chart.getAttribute("viewDimensions")
@@ -742,6 +780,18 @@ export default (chart, sdk) => {
   }
 
   chart.onAttributeChange("dimensionsSort", chart.sortDimensions)
+  chart.onAttributeChange("groupByLabelDisplay", chart.sortDimensions)
+  chart.onAttributeChange("viewDimensions", (view, previous) => {
+    if (!previous || !view || view.labels === previous.labels) return
+    const display = chart.getAttribute("groupByLabelDisplay")
+    if (isEmpty(display)) return
+    const changed = Object.values(display).some(
+      keys =>
+        Array.isArray(keys) &&
+        keys.some(key => !deepEqual(view.labels?.[key], previous.labels?.[key]))
+    )
+    if (changed && deepEqual(view.ids, previous.ids)) chart.sortDimensions()
+  })
   chart.onAttributeChange("selectedLegendDimensions", updateVisibleDimensions)
   chart.onAttributeChange("nodesById", (nodesById, prevNodesById) => {
     const ids = new Set([...Object.keys(nodesById || {}), ...Object.keys(prevNodesById || {})])

@@ -28,7 +28,8 @@ const resolveNames = entries => {
   const byName = groupBy([...entries.values()], entry => entry.alias || entry.raw)
   const reserved = new Set(Object.keys(byName))
 
-  for (const raw of [...entries.keys()].sort()) {
+  const keys = [...entries.keys()].sort()
+  for (const raw of keys) {
     const entry = entries.get(raw)
     const name = entry.alias || raw
     if (name === raw || byName[name].length === 1) {
@@ -43,9 +44,23 @@ const resolveNames = entries => {
     reserved.add(candidate)
     entry.name = candidate
   }
+
+  for (const raw of keys) {
+    const entry = entries.get(raw)
+    if (!entry.alias || entry.alias === entry.name) continue
+    const key = Array.from(raw)
+    for (let length = Math.min(4, key.length); length <= key.length; length++) {
+      const short = length === key.length ? raw : `…${key.slice(-length).join("")}`
+      const label = `${short} · ${entry.alias}`
+      if (reserved.has(label)) continue
+      reserved.add(label)
+      entry.legend = label
+      break
+    }
+  }
 }
 
-export const makeGroupedTable = (view, display) => {
+export const makeGroupedTable = (view, display, nodeNameOf) => {
   const groups = view?.grouped || []
   const preferred = groups.flatMap((group, index) =>
     group.startsWith("label:") && display?.[group.slice(6)]?.length ? [index] : []
@@ -54,6 +69,7 @@ export const makeGroupedTable = (view, display) => {
 
   const byId = new Map()
   const scopes = new Map()
+  const nodes = new Map()
   const nodeIndex = groups.indexOf("node")
   const contextIndex = groups.indexOf("context")
 
@@ -76,9 +92,20 @@ export const makeGroupedTable = (view, display) => {
       names.set(part, entry)
     })
 
-    byId.set(id, { parts, names, node })
+    const rawName = view.names?.[index] || id
+    const nameParts = rawName === id ? parts : splitParts(rawName, groups, view.labels, index)
+    if (node && nameParts && !nodes.has(node)) {
+      const name = nameParts[nodeIndex]
+      nodes.set(node, { raw: node, alias: nodeNameOf?.(node, name) ?? name })
+    }
+    byId.set(id, { parts, nameParts, names, node, nodeDisplay: nodes.get(node) })
   })
   scopes.forEach(resolveNames)
+  resolveNames(nodes)
+  for (const series of byId.values()) {
+    series.hasCompactLabel =
+      !!series.nodeDisplay?.legend || preferred.some(part => series.names.get(part).legend)
+  }
 
   const columnGroups = (ids, columns) => {
     if (!columns.length) return ids

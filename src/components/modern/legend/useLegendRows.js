@@ -79,9 +79,11 @@ export const makeRow = (chart, id, index, stats, formatted) => {
     if (formatted) formatted.set(id, summary)
   }
 
+  const name = chart.getDimensionName(id) || id
   return {
     id,
-    name: chart.getDimensionName(id) || id,
+    name,
+    label: chart.getLegendLabel(id) || name,
     color: chart.selectDimensionColor(id),
     visible: chart.isDimensionVisible(id),
     value,

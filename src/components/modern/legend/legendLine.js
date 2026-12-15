@@ -77,7 +77,7 @@ const LegendEntry = ({ chart, row, isHeatmap, ...rest }) => (
       {...rest}
     >
       {!isHeatmap && <LineSwatch swatchColor={row.color} />}
-      <Name>{row.name}</Name>
+      <Name>{row.label}</Name>
       {row.visible && <Value>{row.display}</Value>}
       {row.visible && !!row.unit && <Unit>{row.unit}</Unit>}
       {row.visible && <Flags flags={row.flags} />}
