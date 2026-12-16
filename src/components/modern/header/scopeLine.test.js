@@ -277,6 +277,90 @@ describe("Modern scope line sentence", () => {
       expect(getComputedStyle(separator).whiteSpace).toBe("pre-wrap")
     })
 
+    it("lists the same preferred label values as the legend, counting original keys once", async () => {
+      const payload = payloadOf({
+        dimensions: groupedSeries(["reads", "writes"], sameMembers(["sda", "sdb"])),
+        groupedBy: ["dimension", "label:device"],
+        summaryDimensions: ["reads", "writes"],
+      })
+      payload.view.dimensions.labels = {
+        alias: [["Root, OS"], ["Backup"], ["Root, OS"], ["Backup"]],
+      }
+      await renderLine({
+        attributes: { groupBy: ["dimension", "label"], groupByLabelDisplay: { device: ["alias"] } },
+        payload,
+      })
+      expect(screen.getByTestId("chartScope-members").textContent).toBe("Root, OS, Backup")
+    })
+
+    it.each([
+      {
+        interfaces: ["eth0", "eth0"],
+        nodes: ["east", "west"],
+        aliases: ["WAN", "LAN"],
+        expected: "WAN, LAN",
+      },
+      {
+        interfaces: ["eth0", "eth0"],
+        nodes: ["east", "west"],
+        aliases: ["WAN", "WAN"],
+        expected: "east · WAN, west · WAN",
+      },
+      {
+        interfaces: ["port,a", "port,b"],
+        nodes: ["east", "east"],
+        aliases: ["WAN", "LAN"],
+        expected: "WAN, LAN",
+      },
+    ])(
+      "keeps both scope members for $interfaces on $nodes with aliases $aliases",
+      async ({ interfaces, nodes, aliases, expected }) => {
+        const payload = payloadOf({
+          dimensions: interfaces.map((key, index) =>
+            dimension(`${key},${nodes[index]}`, positive(50))
+          ),
+          nodes: new Set(nodes).size,
+          groupedBy: ["label:interface", "node"],
+        })
+        payload.view.dimensions.labels = {
+          interface: interfaces.map(key => [key]),
+          if_alias: aliases.map(alias => [alias]),
+        }
+        await renderLine({
+          attributes: {
+            groupBy: ["label", "node"],
+            groupByLabel: ["interface"],
+            groupByLabelDisplay: { interface: ["if_alias"] },
+          },
+          payload,
+        })
+        expect(screen.getByTestId("chartScope-members").textContent).toBe(expected)
+      }
+    )
+
+    it("lists a shared JVM key once per node across collection dimensions", async () => {
+      const payload = payloadOf({
+        dimensions: groupedSeries(["young", "full"], sameMembers(["jvm1,east", "jvm1,west"])),
+        nodes: 2,
+        groupedBy: ["dimension", "label:jvm_id", "node"],
+        summaryDimensions: ["young", "full"],
+      })
+      payload.view.dimensions.labels = {
+        service_name: Array.from({ length: 4 }, () => ["Billing"]),
+      }
+      await renderLine({
+        attributes: {
+          groupBy: ["dimension", "label", "node"],
+          groupByLabel: ["jvm_id"],
+          groupByLabelDisplay: { jvm_id: ["service_name"] },
+        },
+        payload,
+      })
+      expect(screen.getByTestId("chartScope-members").textContent).toBe(
+        "east · Billing, west · Billing"
+      )
+    })
+
     it("names the label values once when grouped by dimension and a label", async () => {
       await renderLine({
         attributes: { groupBy: ["dimension", "label"], groupByLabel: ["device"] },

@@ -320,6 +320,7 @@ const ScopeSentence = ({ hasFilters, open, onToggle }) => {
   )
   const names = viewDimensions.names || noValues
   const grouped = viewDimensions.grouped
+  const groupByLabelDisplay = useAttributeValue("groupByLabelDisplay")
 
   const combined = useMemo(
     () =>
@@ -364,16 +365,21 @@ const ScopeSentence = ({ hasFilters, open, onToggle }) => {
             dimensions,
             scopeCombines,
             nodeNameOf,
+            labelMemberOf: groupByLabelDisplay ? chart.getGroupLabelMember : undefined,
             totals: { nodesTotals, instancesTotals },
           })
         : null,
     [
       viewDimensions.ids,
+      viewDimensions.labels,
+      nodes,
       names,
       grouped,
       dimensions,
       scopeCombines,
       nodeNameOf,
+      chart,
+      groupByLabelDisplay,
       nodesTotals,
       instancesTotals,
     ]

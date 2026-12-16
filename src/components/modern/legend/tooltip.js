@@ -138,8 +138,9 @@ const Tooltip = () => {
               isStrong={row.id === hoveredId}
               $hoverColor={isHeatmap && row.id === hoveredId ? hoverColor : null}
               data-testid="modernTooltip-name"
+              title={row.name}
             >
-              {row.name}
+              {row.label}
             </Name>
             <Value>{row.display}</Value>
             <Unit>{row.unit}</Unit>

@@ -180,7 +180,7 @@ const DirectLabels = ({ uiName = "default" }) => {
       title={row.name}
     >
       <LineSwatch swatchColor={row.color} />
-      <Name>{row.name}</Name>
+      <Name>{row.label}</Name>
       {row.visible && <Value>{row.display}</Value>}
       {row.visible && !!row.unit && <Unit data-testid="modernLegend-directUnit">{row.unit}</Unit>}
       {row.visible && !!row.anomaly && <Anomaly>{row.anomaly}</Anomaly>}

@@ -12,6 +12,7 @@ import { getWindowStats } from "./useLegendRows"
 import { directColumnWidth, labelContentWidth, layoutLabels } from "./directLabels"
 import { minNameWidth, nextSort, showStatColumns } from "./legendTable"
 import { pickShown } from "./tooltip"
+import LegendLine from "./legendLine"
 
 const tick = () => new Promise(resolve => setTimeout(resolve, 0))
 const waitForFrame = () => new Promise(resolve => window.requestAnimationFrame(() => resolve()))
@@ -161,6 +162,59 @@ describe("modern line legend", () => {
     expect(within(table).getByText("Max")).toBeInTheDocument()
     expect(within(table).getByText("Anomaly")).toHaveAttribute("title", "Anomaly rate")
     expect(screen.queryByTestId("chartLegendDimension")).not.toBeInTheDocument()
+  })
+
+  it("keeps duplicate names distinguishable at the start of narrow legend cells", async () => {
+    const alias = "Equipment in the east rack"
+    const ids = ["port-0001", "port-0002", "backup-0001"]
+    const payload = makePayload({
+      context: "test.ports",
+      title: "Traffic",
+      unit: "bits/s",
+      dimensions: ids.map(id => ({ id, values: makeWave({ center: 4, amplitude: 2 }) })),
+    })
+    payload.view.dimensions.grouped_by = ["label:port"]
+    payload.view.dimensions.labels = { alias: ids.map(() => [alias]) }
+    const { chart } = await renderLine(
+      { designFlavour: "modern", legendLayout: "table", groupByLabelDisplay: { port: ["alias"] } },
+      payload
+    )
+    const cells = ids.map(id => screen.getByTitle(`${alias} (${id})`))
+    expect(new Set(cells.map(cell => cell.textContent.slice(0, 10))).size).toBe(3)
+    for (const cell of cells) expect(cell).toHaveTextContent(alias)
+    fireEvent.click(cells[1])
+    expect(chart.getAttribute("selectedLegendDimensions")).toEqual([ids[1]])
+  })
+
+  it("distinguishes repeated workloads in the room legend and scope as node addresses change", async () => {
+    const alias = "Equipment in the east rack"
+    const ids = ["a,mg1", "b,mg2"]
+    const payload = makePayload({
+      context: "test.ports",
+      title: "Traffic",
+      unit: "bits/s",
+      dimensions: ids.map(id => ({ id, values: makeWave({ center: 4, amplitude: 2 }) })),
+    })
+    payload.view.dimensions.grouped_by = ["label:port", "node"]
+    payload.view.dimensions.labels = { alias: [[alias], [alias]] }
+    const node = ip => ({ name: "Edge", labels: { _net_default_iface_ip: ip } })
+    const { chart } = await renderLine(
+      {
+        designFlavour: "modern",
+        legendLayout: "table",
+        groupByLabelDisplay: { port: ["alias"] },
+        nodesById: { mg1: node("10.0.0.1"), mg2: node("10.0.0.2") },
+      },
+      payload
+    )
+    const scope = screen.getByTestId("chartScope-members")
+    expect(scope).toHaveTextContent(`Edge (10.0.0.1) · ${alias}, Edge (10.0.0.2) · ${alias}`)
+    act(() => chart.updateAttribute("nodesById", { mg1: node("10.0.0.3"), mg2: node("10.0.0.2") }))
+    const cell = screen.getByTitle(`${alias},Edge (10.0.0.3)`)
+    expect(cell).toHaveTextContent(`Edge (10.0.0.3) · ${alias}`)
+    expect(scope).toHaveTextContent("Edge (10.0.0.3)")
+    fireEvent.click(cell)
+    expect(chart.getAttribute("selectedLegendDimensions")).toEqual([ids[0]])
   })
 
   it("caps the side table width by characters so wide charts do not stretch it", async () => {
@@ -387,6 +441,27 @@ describe("modern hover", () => {
       expect(screen.getByTestId("modernTooltip")).toBeInTheDocument()
     }
   )
+
+  it("shows the same label in the legend and hover while selecting the original series", async () => {
+    const payload = manyPayload(2)
+    payload.view.dimensions.grouped_by = ["label:device"]
+    payload.view.dimensions.labels = { alias: [["Root disk"], ["Backup disk"]] }
+    const { chart } = await loadChart(
+      { designFlavour: "modern", legendMode: "below", groupByLabelDisplay: { device: ["alias"] } },
+      payload
+    )
+    renderWithChart(<LegendLine />, { chart })
+    const legend = screen.getByTestId("modernLegend-line")
+    expect(legend).toHaveTextContent("Root disk")
+    expect(legend).toHaveTextContent("Backup disk")
+    const [timestamp] = chart.getPayload().all[10]
+    act(() => chart.updateAttribute("hoverX", [timestamp, "dim0"]))
+    renderWithChart(<Popover />, { chart })
+    await hover(chart)
+    expect(screen.getByTestId("modernTooltip")).toHaveTextContent("Root disk")
+    fireEvent.click(within(legend).getByText("Root disk"))
+    expect(chart.getAttribute("selectedLegendDimensions")).toEqual(["dim0"])
+  })
 
   it("shows the compact tooltip when the legend is hidden", async () => {
     const { chart } = await loadChart(

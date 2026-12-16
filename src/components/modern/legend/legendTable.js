@@ -336,7 +336,7 @@ const LegendTable = () => {
                           color="inherit"
                         >
                           {!isHeatmap && <LineSwatch swatchColor={row.color} />}
-                          <NameText>{row.name}</NameText>
+                          <NameText>{row.label}</NameText>
                           <LegendRowAction row={row} />
                           {row.visible && <Flags flags={row.flags} />}
                           {row.visible && row.arp > 0 && <AnomalyBar rate={row.arp} />}
