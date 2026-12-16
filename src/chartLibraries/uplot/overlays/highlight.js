@@ -1,6 +1,6 @@
 import { withAlpha } from "@/chartLibraries/helpers/color"
 import { applyHighlightOpacity } from "@/chartLibraries/helpers/highlightOpacity"
-import { trigger, getArea, getEdgeArea } from "./helpers"
+import { trigger, getArea } from "./helpers"
 
 const edgeStyles = {
   grip: { dash: [], lineWidth: 2 },
@@ -20,14 +20,7 @@ export default (chartUI, id) => {
 
   const area = getArea(chartUI, range)
 
-  if (!area)
-    return trigger(
-      chartUI,
-      id,
-      typeof chartUI.chart.getAttribute("rangeActions") === "function"
-        ? getEdgeArea(chartUI, range)
-        : undefined
-    )
+  if (!area) return trigger(chartUI, id)
 
   const { from, width } = area
 

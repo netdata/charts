@@ -341,24 +341,3 @@ test("toggling annotations or highlight opacity redraws the uPlot canvas", async
     teardown()
   }
 })
-
-test("toggling rangeActions re-runs the off-window highlight overlay", async () => {
-  const { chart, ui, teardown } = await mount({
-    overlays: { highlight: { type: "highlight", range: [after - 600, after - 300] } },
-  })
-  try {
-    const areas = []
-    const off = ui.on("overlayedAreaChanged:highlight", area => areas.push(area))
-    chart.updateAttribute("rangeActions", () => [])
-    await settle()
-    await new Promise(resolve => requestAnimationFrame(resolve))
-    expect(areas.at(-1)).toEqual(expect.objectContaining({ from: expect.any(Number) }))
-    chart.updateAttribute("rangeActions", null)
-    await settle()
-    await new Promise(resolve => requestAnimationFrame(resolve))
-    expect(areas.at(-1)).toBeUndefined()
-    off()
-  } finally {
-    teardown()
-  }
-})
