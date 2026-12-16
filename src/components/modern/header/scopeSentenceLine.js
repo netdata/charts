@@ -365,10 +365,7 @@ const ScopeSentence = ({ hasFilters, open, onToggle }) => {
             dimensions,
             scopeCombines,
             nodeNameOf,
-            labelNameOf: (id, part, key) =>
-              groupByLabelDisplay?.[key]?.length
-                ? chart.getLegendLabel(id, part) || chart.getDimensionName(id, part)
-                : undefined,
+            labelMemberOf: groupByLabelDisplay ? chart.getGroupLabelMember : undefined,
             totals: { nodesTotals, instancesTotals },
           })
         : null,

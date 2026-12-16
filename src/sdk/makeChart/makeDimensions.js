@@ -506,14 +506,19 @@ export default (chart, sdk) => {
 
   chart.getDimensionName = (id, partIndex) => getName(id, partIndex, true)
 
-  chart.getLegendLabel = (id, partIndex) => {
+  chart.getGroupLabelMember = (id, partIndex) => {
+    const series = getGroupedTable()?.get(id)
+    const entry = series?.names.get(partIndex)
+    if (!entry) return
+    return {
+      id: JSON.stringify([series.node, entry.raw]),
+      name: entry.acrossNodes ? `${series.nodePrefix} · ${entry.name}` : entry.name,
+    }
+  }
+
+  chart.getLegendLabel = id => {
     const series = getGroupedTable()?.get(id)
     if (!series?.nameParts || !series.hasCompactLabel) return
-    if (partIndex !== undefined) {
-      const entry = series.names.get(partIndex)
-      if (entry?.acrossNodes) return `${series.nodePrefix} · ${entry.name}`
-      return
-    }
     return aliasGroupNames(id, "", chart.getDimensionGroups(), series, true)
   }
 
