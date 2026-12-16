@@ -203,4 +203,23 @@ describe("generic navigation modifier release", () => {
     expect(chart.getAttribute("navigation")).toBe("pan")
     unregister()
   })
+
+  it.each([
+    ["shiftKey", "select"],
+    ["altKey", "highlight"],
+  ])("restores an empty navigation after a %s gesture", async (modifier, mode) => {
+    const { sdk, chart } = makeTestChart({ attributes: { navigation: "" } })
+    const chartUI = makeRealChartUI(sdk, chart)
+    const unregister = genericNavigation(chartUI)
+
+    chartUI.trigger("mousedown", { [modifier]: true })
+    expect(chart.getAttribute("navigation")).toBe(mode)
+
+    document.body.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }))
+    await new Promise(resolve => setTimeout(resolve, 0))
+
+    expect(chart.getAttribute("navigation")).toBe("")
+    expect(chart.getAttribute("prevNavigation")).toBeNull()
+    unregister()
+  })
 })
