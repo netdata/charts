@@ -2,7 +2,7 @@ import groupBy from "lodash/groupBy"
 import mapValues from "lodash/mapValues"
 import { getGroupLabelDisplay, isDisplayValue } from "./groupLabelDisplay"
 
-const splitParts = (id, groups, labels, index) => {
+const splitParts = (id, groups, labels, index, node) => {
   const parts = id.split(",")
   if (parts.length === groups.length) return parts
 
@@ -11,10 +11,10 @@ const splitParts = (id, groups, labels, index) => {
   for (const group of groups) {
     const values = group.startsWith("label:") && labels?.[group.slice(6)]?.[index]
     const end = id.indexOf(",", offset)
-    const value =
-      Array.isArray(values) && values.length === 1
-        ? values[0]
-        : id.slice(offset, end < 0 ? undefined : end)
+    let value = id.slice(offset, end < 0 ? undefined : end)
+    if (Array.isArray(values) && values.length === 1) value = values[0]
+    if (group === "node" && node)
+      value = groups.at(-1) === "node" ? id.slice(offset) : node.hostname || value
     if (!id.startsWith(value, offset)) return null
     result.push(value)
     offset += value.length
@@ -60,7 +60,20 @@ const resolveNames = entries => {
   }
 }
 
-export const makeGroupedTable = (view, display, nodeNameOf) => {
+const resolveNodeNames = nodes => {
+  for (const duplicates of Object.values(groupBy([...nodes.values()], "alias"))) {
+    if (duplicates.length < 2) continue
+    const byIp = groupBy(duplicates, "ip")
+    for (const entry of duplicates) {
+      const { ip } = entry
+      if (isDisplayValue(ip) && ip !== "unknown" && byIp[ip].length === 1)
+        entry.alias = `${entry.alias} (${ip})`
+    }
+  }
+  resolveNames(nodes)
+}
+
+export const makeGroupedTable = (view, display, nodeNameOf, nodeDetailsOf) => {
   const groups = view?.grouped || []
   const preferred = groups.flatMap((group, index) =>
     group.startsWith("label:") && display?.[group.slice(6)]?.length ? [index] : []
@@ -93,18 +106,37 @@ export const makeGroupedTable = (view, display, nodeNameOf) => {
     })
 
     const rawName = view.names?.[index] || id
-    const nameParts = rawName === id ? parts : splitParts(rawName, groups, view.labels, index)
-    if (node && nameParts && !nodes.has(node)) {
-      const name = nameParts[nodeIndex]
-      nodes.set(node, { raw: node, alias: nodeNameOf?.(node, name) ?? name })
+    if (node && !nodes.has(node)) nodes.set(node, { raw: node, ...nodeDetailsOf?.(node) })
+    const nodeDisplay = nodes.get(node)
+    const nameParts =
+      rawName === id ? parts : splitParts(rawName, groups, view.labels, index, nodeDisplay)
+    if (nodeDisplay && !nodeDisplay.alias) {
+      const name = nodeDisplay.hostname || nameParts?.[nodeIndex] || node
+      nodeDisplay.alias = nodeNameOf?.(node, name) || name
     }
-    byId.set(id, { parts, nameParts, names, node, nodeDisplay: nodes.get(node) })
+    byId.set(id, { parts, nameParts, names, node, nodeDisplay })
   })
   scopes.forEach(resolveNames)
-  resolveNames(nodes)
+  resolveNodeNames(nodes)
+  const firstByName = new Map()
   for (const series of byId.values()) {
+    if (!series.nodeDisplay) continue
+    for (const [part, entry] of series.names) {
+      const key = JSON.stringify([part, entry.name])
+      const first = firstByName.get(key)
+      if (!first) firstByName.set(key, entry)
+      else if (first !== entry) {
+        first.acrossNodes = true
+        entry.acrossNodes = true
+      }
+    }
+  }
+  for (const series of byId.values()) {
+    series.nodePrefix =
+      series.nodeDisplay?.legend ||
+      (preferred.some(part => series.names.get(part).acrossNodes) && series.nodeDisplay?.name)
     series.hasCompactLabel =
-      !!series.nodeDisplay?.legend || preferred.some(part => series.names.get(part).legend)
+      !!series.nodePrefix || preferred.some(part => series.names.get(part).legend)
   }
 
   const columnGroups = (ids, columns) => {

@@ -82,6 +82,52 @@ describe("grouped label display", () => {
     expect(chart.getVisibleDimensionIds()).toEqual([ids[1]])
   })
 
+  it("keeps the workload and node alias when the reported hostname contains a comma", () => {
+    const id = "a,mg1"
+    const { chart } = makeTestChart({
+      attributes: {
+        groupByLabelDisplay: { workload: ["service"] },
+        nodes: { node1: { mg: "mg1", nm: "Edge, East" } },
+        viewDimensions: {
+          ids: [id, "b,mg2"],
+          names: ["a,Edge, East", "b,Edge, West"],
+          grouped: ["label:workload", "node"],
+          labels: { workload: [["a"], ["b"]], service: [["Billing"], ["Storage"]] },
+        },
+      },
+    })
+    chart.updateDimensions()
+    expect(chart.getDimensionName(id)).toBe("Billing,Edge, East")
+    expect(chart.getRawDimensionName("b,mg2", 1)).toBe("Edge, West")
+    chart.updateAttribute("nodesById", { node1: { name: "Web, East" } })
+    expect(chart.getDimensionName(id)).toBe("Billing,Web, East")
+    expect(chart.getRawDimensionName(id)).toBe("a,Edge, East")
+    expect(chart.getTableRowTarget(id)).toEqual({ nodeId: "node1", labels: { workload: "a" } })
+  })
+
+  it("preserves a comma in the hostname before the context in a grouped table", () => {
+    const id = "a,mg1,traffic"
+    const { chart } = makeTestChart({
+      attributes: {
+        groupByLabelDisplay: { port: ["alias"] },
+        nodes: { node1: { mg: "mg1", nm: "Edge, East" } },
+        viewDimensions: {
+          ids: [id],
+          names: ["a,Edge, East,traffic"],
+          grouped: ["label:port", "node", "context"],
+          labels: { alias: [["WAN"]] },
+        },
+      },
+    })
+    chart.updateDimensions()
+    expect(chart.getDimensionName(id)).toBe("WAN,Edge, East,traffic")
+    expect(chart.getTableCellTarget(id)).toEqual({
+      nodeId: "node1",
+      labels: { port: "a" },
+      context: "traffic",
+    })
+  })
+
   it("distinguishes identical service and host names without changing per-node table labels", () => {
     const ids = ["a,mg1", "b,mg2"]
     const { chart } = makeTestChart({
@@ -104,9 +150,48 @@ describe("grouped label display", () => {
     expect(ids.map(id => chart.getRawDimensionName(id))).toEqual(["a,worker", "b,worker"])
     chart.updateAttribute("nodesById", { mg1: { name: "east" }, mg2: { name: "west" } })
     expect(names()).toEqual(["Billing,east", "Billing,west"])
+    expect(labels()).toEqual(["east · Billing", "west · Billing"])
     chart.updateAttribute("nodesById", { mg1: { name: "shared" }, mg2: { name: "shared" } })
     expect(new Set(names()).size).toBe(2)
     expect(new Set(labels()).size).toBe(2)
+  })
+
+  it("qualifies duplicate node names with their IP when it distinguishes them", () => {
+    const ids = ["a,mg1", "b,mg2", "c,mg3"]
+    const { chart } = makeTestChart({
+      attributes: {
+        groupByLabelDisplay: { workload: ["service"] },
+        nodes: { n1: { mg: "mg1" }, n2: { mg: "mg2" }, n3: { mg: "mg3" } },
+        viewDimensions: {
+          ids,
+          names: ["a,worker", "b,worker", "c,db"],
+          grouped: ["label:workload", "node"],
+          labels: { service: [["Billing"], ["Billing"], ["Storage"]] },
+        },
+      },
+    })
+    chart.updateDimensions()
+    const node = (ip, name) => ({ name, labels: { _net_default_iface_ip: ip } })
+    const nodes = { n1: node("10.0.0.1"), n2: node("10.0.0.2"), n3: node("10.0.0.3") }
+    chart.updateAttribute("nodesById", nodes)
+    expect(ids.map(id => chart.getDimensionName(id, 1))).toEqual([
+      "worker (10.0.0.1)",
+      "worker (10.0.0.2)",
+      "db",
+    ])
+    chart.updateAttribute("nodesById", {
+      n1: node("10.0.0.1", "East"),
+      n2: node("10.0.0.2", "East"),
+    })
+    expect(chart.getLegendLabel(ids[0])).toBe("East (10.0.0.1) · Billing")
+    expect(chart.getDimensionName(ids[1])).toBe("Billing,East (10.0.0.2)")
+    expect(chart.getRawDimensionName(ids[1])).toBe("b,worker")
+    expect(chart.getTableRowTarget(ids[1])).toEqual({ nodeId: "n2", labels: { workload: "b" } })
+    for (const ip of ["unknown", "10.0.0.1"]) {
+      chart.updateAttribute("nodesById", { n1: node(ip), n2: node(ip) })
+      expect(chart.getDimensionName(ids[0])).toBe("Billing,worker (mg1)")
+      expect(chart.getDimensionName(ids[1])).toBe("Billing,worker (mg2)")
+    }
   })
 
   it("searches by the display label or original value and refreshes aliases for stable IDs", () => {

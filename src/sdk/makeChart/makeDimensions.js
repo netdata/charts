@@ -26,6 +26,7 @@ const dimensionNameCollator = new Intl.Collator(undefined, {
   ignorePunctuation: true,
 })
 const defaultDimensionNameCollator = new Intl.Collator()
+const nodeAddress = node => node?.labels?._net_default_iface_ip
 
 export default (chart, sdk) => {
   let prevDimensionIds = []
@@ -398,9 +399,9 @@ export default (chart, sdk) => {
       if (grouped[index] === "node" && series?.nodeDisplay) return series.nodeDisplay.name
       return aliasNodePart(grouped[index], idParts[index], name)
     })
-    if (compact && series.nodeDisplay?.legend) {
+    if (compact && series.nodePrefix) {
       parts.splice(grouped.indexOf("node"), 1)
-      parts.unshift(series.nodeDisplay.legend)
+      return `${series.nodePrefix} · ${parts.join(",")}`
     }
     return parts.join(",")
   }
@@ -425,7 +426,17 @@ export default (chart, sdk) => {
     ) {
       groupedTable = isEmpty(display)
         ? null
-        : makeGroupedTable(view, display, (node, name) => getNodeDisplayName(chart, node, name))
+        : makeGroupedTable(
+            view,
+            display,
+            (node, name) => getNodeDisplayName(chart, node, name),
+            node => ({
+              hostname: getNodeRawName(chart, node),
+              ip:
+                nodeAddress(nodesById?.[node]) ||
+                nodeAddress(nodesById?.[resolveNodeKey(chart, node)]),
+            })
+          )
       previousView = view
       previousDisplay = display
       previousNodesById = nodesById
@@ -475,11 +486,8 @@ export default (chart, sdk) => {
       const group = grouped[partIndex]
       if (group?.startsWith("label:")) return series.parts[partIndex]
       if (group === "node") {
-        const node = series.node
-        const rawNode =
-          getNodeRawName(chart, node) ||
-          rawName.split(",").at(partIndex - viewDimensions.grouped.length)
-        return alias ? getNodeDisplayName(chart, node, rawNode) : rawNode
+        if (alias && series.nodeDisplay) return series.nodeDisplay.name
+        return series.nodeDisplay?.hostname || series.nameParts?.[partIndex] || series.node
       }
       const name = series.nameParts?.[partIndex]
       if (name !== undefined)
@@ -498,10 +506,15 @@ export default (chart, sdk) => {
 
   chart.getDimensionName = (id, partIndex) => getName(id, partIndex, true)
 
-  chart.getLegendLabel = id => {
+  chart.getLegendLabel = (id, partIndex) => {
     const series = getGroupedTable()?.get(id)
-    if (series?.nameParts && series.hasCompactLabel)
-      return aliasGroupNames(id, "", chart.getDimensionGroups(), series, true)
+    if (!series?.nameParts || !series.hasCompactLabel) return
+    if (partIndex !== undefined) {
+      const entry = series.names.get(partIndex)
+      if (entry?.acrossNodes) return `${series.nodePrefix} · ${entry.name}`
+      return
+    }
+    return aliasGroupNames(id, "", chart.getDimensionGroups(), series, true)
   }
 
   chart.getDimensionPriority = id => {
@@ -795,7 +808,12 @@ export default (chart, sdk) => {
   chart.onAttributeChange("selectedLegendDimensions", updateVisibleDimensions)
   chart.onAttributeChange("nodesById", (nodesById, prevNodesById) => {
     const ids = new Set([...Object.keys(nodesById || {}), ...Object.keys(prevNodesById || {})])
-    const aliasesChanged = [...ids].some(id => nodesById?.[id]?.name !== prevNodesById?.[id]?.name)
+    const usesLabelDisplay = !isEmpty(chart.getAttribute("groupByLabelDisplay"))
+    const aliasesChanged = [...ids].some(
+      id =>
+        nodesById?.[id]?.name !== prevNodesById?.[id]?.name ||
+        (usesLabelDisplay && nodeAddress(nodesById?.[id]) !== nodeAddress(prevNodesById?.[id]))
+    )
 
     if (aliasesChanged) chart.sortDimensions()
   })
