@@ -1017,6 +1017,21 @@ describe("uplotChart bars", () => {
   )
 
   it.each(["multiBar", "stackedBar"])(
+    "redraws %s when the payload gained a dimension that is not plotted yet",
+    chartType => {
+      const { chart, instance, element } = mountBars(chartType, positiveData)
+      const u = instance.getUPlot()
+
+      chart.getPayloadDimensionIds = () => ["reads", "writes", "other", "added"]
+      chart.getVisibleDimensionIds = () => ["reads", "writes", "other", "added"]
+
+      expect(() => u.hooks.draw.forEach(hook => hook(u))).not.toThrow()
+
+      cleanup(instance, element)
+    }
+  )
+
+  it.each(["multiBar", "stackedBar"])(
     "keeps the time x-range aligned with the chart date window for %s",
     chartType => {
       const { chart, instance, element } = mountBars(chartType, positiveData)

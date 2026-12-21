@@ -82,4 +82,37 @@ describe("formatNumber", () => {
   it("does not throw on out of range fraction digit counts", () => {
     expect(() => formatNumber(chart, 1.5, 101)).not.toThrow()
   })
+
+  describe("on an engine that rejects signDisplay negative", () => {
+    let formatOnOldEngine
+
+    beforeEach(() => {
+      const NativeNumberFormat = Intl.NumberFormat
+
+      jest.spyOn(Intl, "NumberFormat").mockImplementation((locale, options) => {
+        if (options?.signDisplay === "negative")
+          throw new RangeError('invalid value "negative" for option signDisplay')
+
+        return new NativeNumberFormat(locale, options)
+      })
+
+      jest.isolateModules(() => {
+        formatOnOldEngine = require("./index").default
+      })
+    })
+
+    afterEach(() => {
+      jest.restoreAllMocks()
+    })
+
+    it("formats numbers", () => {
+      expect(formatOnOldEngine(chart, 1234.5, 1)).toBe("1,234.5")
+      expect(formatOnOldEngine(chart, -1.5, 1)).toBe("-1.5")
+    })
+
+    it("does not carry a minus sign for values that round to zero", () => {
+      expect(formatOnOldEngine(chart, -0.0001, 2)).toBe("0.00")
+      expect(formatOnOldEngine(chart, -0.4, 0)).toBe("0")
+    })
+  })
 })

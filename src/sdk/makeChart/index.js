@@ -81,6 +81,8 @@ export default ({
   let prevLiveAnchor = null
   let prevNow = null
   node.getDateWindow = () => {
+    if (!node) return cachedDateWindow
+
     const { after, before, renderedAt, liveAnchor } = node.getAttributes()
     const now = sdk.getRoot().getAttribute("fetchAt", Date.now())
     const anchor = liveAnchor ?? now
@@ -144,7 +146,7 @@ export default ({
     }, remaining)
   }
 
-  node.getUI = (uiName = "default") => uiInstances[uiName]
+  node.getUI = (uiName = "default") => uiInstances?.[uiName]
   node.setUI = (newUi, uiName = "default") => {
     uiInstances[uiName] = newUi
   }
@@ -401,6 +403,8 @@ export default ({
   }
 
   node.getFilteredNodeIds = () => {
+    if (!node) return
+
     const { selectedNodeLabelsFilter, nodesById, selectedNodes } = node.getAttributes()
 
     if (!selectedNodeLabelsFilter?.length || !nodesById) return selectedNodes

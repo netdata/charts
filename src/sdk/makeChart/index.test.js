@@ -175,6 +175,30 @@ describe("makeChart", () => {
     jest.useRealTimers()
   })
 
+  describe("after a destroyed chart is released", () => {
+    beforeEach(() => {
+      jest.useFakeTimers()
+      chart.destroy()
+      jest.advanceTimersByTime(2000)
+    })
+
+    afterEach(() => {
+      jest.clearAllTimers()
+      jest.useRealTimers()
+    })
+
+    it("reads the filtered node ids without throwing", () => {
+      expect(() => chart.getFilteredNodeIds()).not.toThrow()
+    })
+
+    it("reads the ui without throwing", () => {
+      expect(() => chart.getUI()).not.toThrow()
+    })
+
+    it("reads the date window without throwing", () => {
+      expect(() => chart.getDateWindow()).not.toThrow()
+    })  })
+
   it("getUnits returns units from attributes", () => {
     chart.updateAttribute("units", "GB")
     const units = chart.getUnits()
