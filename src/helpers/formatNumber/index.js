@@ -12,6 +12,27 @@ const maxFractionDigits = 20
 const clampFractionDigits = digits =>
   typeof digits === "number" && !isNaN(digits) ? Math.min(digits, maxFractionDigits) : digits
 
+const withoutNegativeZero = formatter => {
+  const negativeZero = formatter.format(-0)
+  const zero = formatter.format(0)
+
+  return {
+    format: value => {
+      const formatted = formatter.format(value)
+
+      return formatted === negativeZero ? zero : formatted
+    },
+  }
+}
+
+const makeNumberFormatter = (locale, options) => {
+  try {
+    return Intl.NumberFormat(locale, { ...options, signDisplay: "negative" })
+  } catch {
+    return withoutNegativeZero(Intl.NumberFormat(locale, options))
+  }
+}
+
 const getNumberFormatter = (locale, minDigits, maxDigits) => {
   const minimumFractionDigits = clampFractionDigits(minDigits)
   const maximumFractionDigits = clampFractionDigits(maxDigits)
@@ -21,9 +42,8 @@ const getNumberFormatter = (locale, minDigits, maxDigits) => {
 
   if (numberFormatters.has(key)) return numberFormatters.get(key)
 
-  const formatter = Intl.NumberFormat(locale || undefined, {
+  const formatter = makeNumberFormatter(locale || undefined, {
     useGrouping: true,
-    signDisplay: "negative",
     minimumFractionDigits,
     maximumFractionDigits,
   })

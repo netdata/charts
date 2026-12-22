@@ -295,8 +295,10 @@ export default (sdk, chart) => {
   const stackBounds = () =>
     getStackBounds(chart.getPayload().data, chart.getPayloadDimensionIds(), isVisible)
 
+  const getPlottedDimensionIds = self => self.series.slice(1).map(series => series.label)
+
   const seriesStackBounds = self => {
-    const dimensionIds = chart.getPayloadDimensionIds()
+    const dimensionIds = getPlottedDimensionIds(self)
     return getSeriesStackBounds(self.data, index => isVisible(dimensionIds[index]))
   }
 
@@ -932,7 +934,7 @@ export default (sdk, chart) => {
     const xs = self.data[0]
     if (!xs || !xs.length) return
 
-    const dimensionIds = chart.getPayloadDimensionIds()
+    const dimensionIds = getPlottedDimensionIds(self)
     const groupWidth = Math.max(1, getBarSlotWidth(self) * barGroupWidth)
     const { ctx } = self
 
