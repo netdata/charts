@@ -181,6 +181,7 @@ export default {
   markRange: false,
   rangeActions: null,
   anomalyPillClick: false,
+  anomalyPillAsk: false,
   attentionClick: false,
   hideName: false,
   hideUnits: null,

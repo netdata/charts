@@ -68,6 +68,17 @@ export const getAnomalySummary = (chart, range) => {
   return { peak, periods, peakRow, anomalousRows }
 }
 
+export const getAnomalyWindow = (chart, summary) => {
+  if (!summary?.anomalousRows) return null
+
+  const { all, point } = chart.getPayload()
+  const columns = getAnomalyColumns(chart)
+  const anomalous = all.filter(row => row && isAnomalous(getRowAnomalyRate(row, columns, point)))
+  if (!anomalous.length) return null
+
+  return { after: anomalous[0][0] / 1000, before: anomalous[anomalous.length - 1][0] / 1000 }
+}
+
 export const getAnomalyBadgeSummary = chart => {
   if (!chart.getAttribute("showAnomalies") || chart.isSparkline()) return null
   if (chart.getAttribute("enabledYAxis") === false) return null

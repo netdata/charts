@@ -1532,6 +1532,50 @@ describe("Modern anomaly pill", () => {
     expect(onSdk).toHaveBeenCalledWith(chart, summary, "anomalyPillClick")
   })
 
+  it("shows no ask target while anomalyPillAsk is off", async () => {
+    await renderWithPayload(anomalyPayload(index => (index === 40 ? 42 : 0)))
+
+    expect(screen.queryByTestId("chartAnomalyPillAsk")).toBeNull()
+  })
+
+  it("triggers anomalyPillAskClick with the anomalous window and not anomalyPillClick", async () => {
+    const chart = await renderWithPayload(anomalyPayload(index => (index === 40 ? 42 : 0)), {
+      anomalyPillClick: true,
+      anomalyPillAsk: { label: "Ask why" },
+    })
+    const onAsk = jest.fn()
+    const onPill = jest.fn()
+    chart.sdk.on("anomalyPillAskClick", onAsk)
+    chart.sdk.on("anomalyPillClick", onPill)
+
+    const ask = screen.getByTestId("chartAnomalyPillAsk")
+    expect(ask).toHaveAttribute("role", "button")
+    expect(ask).toHaveTextContent("Ask why")
+    fireEvent.click(ask)
+
+    expect(onAsk).toHaveBeenCalledTimes(1)
+    expect(onAsk).toHaveBeenCalledWith(
+      chart,
+      expect.objectContaining({ after: expect.any(Number), before: expect.any(Number) }),
+      "anomalyPillAskClick"
+    )
+    expect(onPill).not.toHaveBeenCalled()
+  })
+
+  it("triggers anomalyPillAskClick from Enter and Space", async () => {
+    const chart = await renderWithPayload(anomalyPayload(index => (index === 40 ? 42 : 0)), {
+      anomalyPillAsk: { label: "Ask why" },
+    })
+    const onAsk = jest.fn()
+    chart.sdk.on("anomalyPillAskClick", onAsk)
+
+    const ask = screen.getByTestId("chartAnomalyPillAsk")
+    fireEvent.keyDown(ask, { key: "Enter" })
+    fireEvent.keyDown(ask, { key: " " })
+
+    expect(onAsk).toHaveBeenCalledTimes(2)
+  })
+
   it("stays out of the header when the window has no anomalies", async () => {
     await renderWithPayload(anomalyPayload(() => 0))
 
