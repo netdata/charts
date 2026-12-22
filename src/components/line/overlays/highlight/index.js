@@ -1,4 +1,4 @@
-import { memo, useState } from "react"
+import { Fragment, memo, useState } from "react"
 import styled from "styled-components"
 import { Drop, Flex, TextNano } from "@netdata/netdata-ui"
 import moreIcon from "@netdata/netdata-ui/dist/components/icon/assets/more.svg"
@@ -7,6 +7,7 @@ import { useAttributeValue, useChart } from "@/components/provider"
 import {
   Divider as MenuDivider,
   Item,
+  MenuHeading,
   Panel,
   dropProps,
   useMenuNavigation,
@@ -22,6 +23,14 @@ export { Divider }
 const MoreButton = styled(Button)`
   pointer-events: all;
 `
+
+const groupRuns = actions =>
+  actions.reduce((runs, action) => {
+    const last = runs[runs.length - 1]
+    if (last && last.group === action.group) last.actions.push(action)
+    else runs.push({ group: action.group, actions: [action] })
+    return runs
+  }, [])
 
 const RangeMenu = ({ id, target, range, period, onClose }) => {
   const chart = useChart()
@@ -40,6 +49,7 @@ const RangeMenu = ({ id, target, range, period, onClose }) => {
   const renderItem = action => (
     <Item
       key={action.id}
+      icon={action.icon}
       data-testid={`highlight-action-${action.id}`}
       onClick={() => {
         onClose()
@@ -62,7 +72,13 @@ const RangeMenu = ({ id, target, range, period, onClose }) => {
       stretch={false}
     >
       <Panel ref={ref} role="menu" data-testid="highlight-actions-menu" onKeyDown={onKeyDown}>
-        {hostActions.map(renderItem)}
+        {groupRuns(hostActions).map(({ group, actions }, index, runs) => (
+          <Fragment key={actions[0].id}>
+            {group && <MenuHeading>{group}</MenuHeading>}
+            {actions.map(renderItem)}
+            {group && index < runs.length - 1 && <MenuDivider />}
+          </Fragment>
+        ))}
         {hasCorrelation && <CorrelationItem range={range} onClose={onClose} />}
         {(hostActions.length > 0 || hasCorrelation) && <MenuDivider />}
         {chartActions.map(renderItem)}
