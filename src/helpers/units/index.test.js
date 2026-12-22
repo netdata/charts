@@ -33,6 +33,11 @@ describe("units helpers", () => {
       expect(unitsMissing("m3/min")).toBe(false)
     })
 
+    it.each(["nm", "dB{mW}", "{resync}", "{resync}/s", "{channel}"])(
+      "recognizes the emitted UCUM unit %s",
+      unit => expect(unitsMissing(unit)).toBe(false)
+    )
+
     it("returns boolean for any input", () => {
       expect(typeof unitsMissing("any_unit")).toBe("boolean")
       expect(typeof unitsMissing("")).toBe("boolean")
@@ -103,6 +108,24 @@ describe("units helpers", () => {
       })
     })
 
+    it("keeps resync count and rate metadata distinct", () => {
+      expect(getUnitConfig("{resync}")).toMatchObject({
+        name: "resyncs",
+        print_symbol: "resyncs",
+      })
+      expect(getUnitConfig("{resync}/s")).toMatchObject({
+        name: "resyncs per second",
+        print_symbol: "resyncs/s",
+      })
+    })
+
+    it("provides the channel count label", () => {
+      expect(getUnitConfig("{channel}")).toMatchObject({
+        name: "channels",
+        print_symbol: "channels",
+      })
+    })
+
     it("handles null units", () => {
       const config = getUnitConfig(null)
       expect(config.print_symbol).toBe("")
@@ -132,6 +155,14 @@ describe("units helpers", () => {
     it("accepts both microsecond characters as aliases", () => {
       expect(getAlias("\u00b5s")).toBe("us")
       expect(getAlias("\u03bcs")).toBe("us")
+    })
+
+    it("aliases the receiver's dBm annotation to the Netdata unit", () => {
+      expect(getAlias("dB{mW}")).toBe("dB[mW]")
+    })
+
+    it("keeps the legacy pluralized unit string resolving", () => {
+      expect(getAlias("concurrent file accesseses")).toBe("{concurrent file accesses}")
     })
 
     it("aliases source-scaled Agent units without losing their denominator", () => {
@@ -275,13 +306,21 @@ describe("units helpers", () => {
 
     it("keeps non-scalable special units in their source unit", () => {
       expect(getNormalizedUnit("dB[mW]")).toBe("dB[mW]")
+      expect(getNormalizedUnit("dB{mW}")).toBe("dB[mW]")
+    })
+
+    it("normalizes nanometers through the meter base unit", () => {
+      expect(getNormalizedUnit("nm")).toBe("m")
+      expect(getNormalizedUnitConfig("nm").name).toBe("meters")
     })
 
     it("returns normalized unit config labels", () => {
       expect(getNormalizedUnitConfig("KiBy").name).toBe("bytes")
       expect(getNormalizedUnitConfig("ms/{request}").name).toBe("seconds per request")
       expect(getNormalizedUnitConfig("m[CPU]").name).toBe("cores")
-      expect(getNormalizedUnitConfig("dB[mW]").name).toBe("decibel milliwatts")
+      expect(getNormalizedUnitConfig("B[mW]").name).toBe("bels milliwatt")
+      expect(getNormalizedUnitConfig("dB[mW]").name).toBe("decibels milliwatt")
+      expect(getNormalizedUnitConfig("{concurrent file accesses}").name).toBe("concurrent file accesses")
       expect(getNormalizedUnitConfig("unknown").name).toBe("items")
     })
   })
