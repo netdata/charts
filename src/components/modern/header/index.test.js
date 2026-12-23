@@ -1795,4 +1795,35 @@ describe("Modern header fitting the width", () => {
     expect(screen.getByText(/^31\.86/)).toBeInTheDocument()
     expect(screen.getByText(/^load_average_15 raised since/)).toBeInTheDocument()
   })
+
+  it("keeps the ask label when the ask target has no icon", async () => {
+    stubWidth(320)
+    await renderFit({ anomalyPillAsk: { label: "Ask why" } })
+
+    expect(screen.getByText("Anomaly 42%")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Ask why" })).toHaveTextContent("Ask why")
+  })
+
+  it("returns to the fuller detail once the alert clears", async () => {
+    stubWidth(320)
+    const chart = await renderFit({ anomalyPillAsk: { label: "Ask why", icon: askIcon } })
+    expect(visible()).toMatchObject({ pill: "Anomaly 42%", ask: "" })
+
+    act(() => chart.updateAttributes({ alerts: {}, overlays: {} }))
+
+    expect(visible()).toMatchObject({ pill: "Anomalous, peak 42%", ask: "Ask why" })
+  })
+
+  it("fits the header that appears when the chart leaves sparkline mode", async () => {
+    stubWidth(130)
+    const chart = await renderFit({
+      anomalyPillAsk: { label: "Ask why", icon: askIcon },
+      sparkline: true,
+    })
+    expect(screen.queryByTestId("chartHeader")).not.toBeInTheDocument()
+
+    act(() => chart.updateAttribute("sparkline", false))
+
+    expect(visible()).toMatchObject({ pill: "42%", label: null })
+  })
 })

@@ -8,6 +8,7 @@ const measure = overrides => ({
   gap: 12,
   titleShown: 200,
   titleNatural: 200,
+  leftOverflow: 0,
   widths: {},
   ...overrides,
 })
@@ -57,6 +58,21 @@ describe("getNextLevel", () => {
         measure({ rowWidth: 300, leftWidth: 100, titleShown: 0, titleNatural: 0, level: 1 })
       )
     ).toBe(2)
+  })
+
+  it("steps down while other left-side content is clipped, even without a title", () => {
+    expect(
+      getNextLevel(
+        measure({
+          rowWidth: 450,
+          leftWidth: 10,
+          leftOverflow: 50,
+          rightWidth: 428,
+          titleShown: 0,
+          titleNatural: 0,
+        })
+      )
+    ).toBe(1)
   })
 
   it("stops at the last level", () => {

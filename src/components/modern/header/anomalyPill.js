@@ -69,6 +69,7 @@ const AnomalyPill = ({ label = "full", askLabel = true }) => {
   const fullLabel = labels.full(rounded)
   const description = `${periods} anomalous ${periods === 1 ? "period" : "periods"} in this window, peak anomaly rate ${rounded}%`
   const isShortened = label !== "full"
+  const askIconOnly = !askLabel && !!ask?.icon
 
   const activate = () => {
     chart.trigger("anomalyPillClick", summary)
@@ -104,11 +105,11 @@ const AnomalyPill = ({ label = "full", askLabel = true }) => {
         <Label>{labels[label](rounded)}</Label>
       </Tooltip>
       {ask && (
-        <Tooltip content={!askLabel && ask.label} align="bottom">
+        <Tooltip content={askIconOnly && ask.label} align="bottom">
           <AskTarget
             role="button"
             tabIndex={0}
-            aria-label={askLabel ? undefined : ask.label}
+            aria-label={askIconOnly ? ask.label : undefined}
             data-testid="chartAnomalyPillAsk"
             onClick={activateAsk}
             onKeyDown={event => {
@@ -118,7 +119,7 @@ const AnomalyPill = ({ label = "full", askLabel = true }) => {
             }}
           >
             {ask.icon}
-            {askLabel && ask.label}
+            {!askIconOnly && ask.label}
           </AskTarget>
         </Tooltip>
       )}

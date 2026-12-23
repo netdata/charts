@@ -65,7 +65,15 @@ const ModernHeader = ({ hasFilters = false }) => {
   const hideTitle = useAttributeValue("hideTitle")
   const sparkline = useAttributeValue("sparkline")
   const [filtersOpen, setFiltersOpen] = useAttribute("filtersOpen")
-  const { level, rowRef, leftRef, rightRef } = useHeaderFit()
+  const { level, rowRef, leftRef, rightRef } = useHeaderFit([
+    useAttributeValue("after"),
+    useAttributeValue("before"),
+    useAttributeValue("enabledResetRange"),
+    useAttributeValue("alerts"),
+    useAttributeValue("overlays"),
+    useAttributeValue("anomalyPillAsk"),
+    useAttributeValue("showAnomalies"),
+  ])
   const detail = getDetail(level)
 
   const open = hasFilters && !!filtersOpen
