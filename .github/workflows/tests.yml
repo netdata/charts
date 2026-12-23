@@ -66,3 +66,7 @@ jobs:
           workflow: test_coverage_publisher.yml
           token: ${{ secrets.TEST_AUTOMATION_TOKEN }}
           inputs: '{ "service-name": "${{ github.event.repository.name }}"}'
+
+      - name: Fail when tests failed
+        if: steps.run-tests.outcome == 'failure'
+        run: exit 1
