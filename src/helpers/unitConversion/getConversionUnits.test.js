@@ -44,6 +44,19 @@ describe("getConversionUnits", () => {
       expect(typeof result.divider).toBe("function")
     })
 
+    it("renders typical fiber wavelengths in micrometers", () => {
+      chart.updateAttributes({ units: ["nm"], desiredUnits: ["auto"] })
+
+      const result = getConversionAttributes(chart, "nm", { min: 1310, max: 1550 })
+
+      expect(result.prefix).toBe("u")
+      expect(result.base).toBe("m")
+      expect(result.divider(1310)).toBeCloseTo(1.31, 10)
+      expect(result.divider(1550)).toBeCloseTo(1.55, 10)
+      expect(chart.getUnitSign({ unitAttributes: result })).toBe("\u00b5m")
+      expect(chart.getConvertedValueWithUnit(1310, { unitAttributes: result })).toBe("1.3 \u00b5m")
+    })
+
     it("uses the normalized base unit when a scaled value needs exponential notation", () => {
       chart.updateAttributes({ units: ["KiBy"], desiredUnits: ["auto"] })
 
@@ -241,6 +254,7 @@ describe("getConversionUnits", () => {
 
     it("processes metric units correctly", () => {
       chart.updateAttribute("units", ["m"])
+      chart.updateAttribute("desiredUnits", ["auto"])
       chart.updateAttribute("visibleDimensionIds", ["dist"])
 
       const result = getConversionUnits(chart, "units", { min: 0, max: 1500 })
