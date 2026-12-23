@@ -1,5 +1,5 @@
 import React from "react"
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import "@testing-library/jest-dom"
 import { renderWithChart, makeTestChart } from "@jest/testUtilities"
 import { makePayload, makeWave } from "../../../../fixtures/makeWavePayload"
@@ -646,7 +646,10 @@ describe("Modern More menu", () => {
     ;["show", "data", "actions"].forEach(id =>
       expect(screen.getByTestId(`chartMore-group-${id}`)).toHaveAttribute("aria-haspopup", "menu")
     )
-    expect(screen.getByTestId("chartMore-zoomIn")).toHaveAttribute("aria-label", "Zoom in (Shift+wheel)")
+    expect(screen.getByTestId("chartMore-zoomIn")).toHaveAttribute(
+      "aria-label",
+      "Zoom in (Shift+wheel)"
+    )
     expect(screen.queryByTestId("consumer-alerts")).not.toBeInTheDocument()
     expect(screen.getByTestId("chartMore-dimensions")).toHaveTextContent("›")
   })
@@ -1495,9 +1498,12 @@ describe("Modern anomaly pill", () => {
   })
 
   it("formats the peak with the chart locale", async () => {
-    await renderWithPayload(anomalyPayload(index => (index === 40 ? 0.5 : 0)), {
-      locale: "de-DE",
-    })
+    await renderWithPayload(
+      anomalyPayload(index => (index === 40 ? 0.5 : 0)),
+      {
+        locale: "de-DE",
+      }
+    )
 
     expect(screen.getByTestId("chartAnomalyPill")).toHaveTextContent("Anomalous, peak 0,5%")
   })
@@ -1511,9 +1517,12 @@ describe("Modern anomaly pill", () => {
   })
 
   it("triggers anomalyPillClick on the chart and the sdk from a click and from Enter", async () => {
-    const chart = await renderWithPayload(anomalyPayload(index => (index === 40 ? 42 : 0)), {
-      anomalyPillClick: true,
-    })
+    const chart = await renderWithPayload(
+      anomalyPayload(index => (index === 40 ? 42 : 0)),
+      {
+        anomalyPillClick: true,
+      }
+    )
     const onChart = jest.fn()
     const onSdk = jest.fn()
     chart.on("anomalyPillClick", onChart)
@@ -1539,10 +1548,13 @@ describe("Modern anomaly pill", () => {
   })
 
   it("triggers anomalyPillAskClick with the anomalous window and not anomalyPillClick", async () => {
-    const chart = await renderWithPayload(anomalyPayload(index => (index === 40 ? 42 : 0)), {
-      anomalyPillClick: true,
-      anomalyPillAsk: { label: "Ask why" },
-    })
+    const chart = await renderWithPayload(
+      anomalyPayload(index => (index === 40 ? 42 : 0)),
+      {
+        anomalyPillClick: true,
+        anomalyPillAsk: { label: "Ask why" },
+      }
+    )
     const onAsk = jest.fn()
     const onPill = jest.fn()
     chart.sdk.on("anomalyPillAskClick", onAsk)
@@ -1563,9 +1575,12 @@ describe("Modern anomaly pill", () => {
   })
 
   it("triggers anomalyPillAskClick from Enter and Space", async () => {
-    const chart = await renderWithPayload(anomalyPayload(index => (index === 40 ? 42 : 0)), {
-      anomalyPillAsk: { label: "Ask why" },
-    })
+    const chart = await renderWithPayload(
+      anomalyPayload(index => (index === 40 ? 42 : 0)),
+      {
+        anomalyPillAsk: { label: "Ask why" },
+      }
+    )
     const onAsk = jest.fn()
     chart.sdk.on("anomalyPillAskClick", onAsk)
 
@@ -1589,5 +1604,226 @@ describe("Modern anomaly pill", () => {
     )
 
     expect(screen.queryByTestId("chartAnomalyPill")).not.toBeInTheDocument()
+  })
+})
+
+describe("Modern header fitting the width", () => {
+  const charWidth = 7
+  const askIcon = <svg data-testid="askIcon" />
+
+  const fitPayload = makePayload({
+    context: "anomaly.cpu",
+    title: "CPU",
+    unit: "percentage",
+    dimensions: [
+      {
+        id: "user",
+        values: makeWave({ center: 50, amplitude: 30 }),
+        anomalyRates: Array.from({ length: 97 }, (_, index) => (index === 40 ? 42 : 0)),
+      },
+    ],
+  })
+
+  const warning = {
+    alerts: { load_average_15: { nm: "load_average_15", wr: 1 } },
+    overlays: { alarm: { type: "alarm", status: "warning", value: 31.86, when: 1000 } },
+  }
+
+  const zoomed = () => {
+    const now = Math.floor(Date.now() / 1000)
+    return { after: now - 600, before: now - 300, focused: true }
+  }
+
+  const layoutOf = (element, rowWidth) => {
+    const row = element.closest('[data-testid="chartHeader"]')?.firstElementChild
+    if (!row || !row.contains(element)) return null
+
+    const [left, right] = row.children
+    const title = left.querySelector("h3")
+    const rightWidth = right.textContent.length * charWidth
+    const titleNatural = title ? title.textContent.length * charWidth : 0
+    const titleShown = Math.max(0, Math.min(titleNatural, rowWidth - rightWidth))
+    const sizes = new Map([
+      [row, { offset: rowWidth, client: rowWidth, scroll: rowWidth }],
+      [left, { offset: titleShown, client: titleShown, scroll: titleShown }],
+      [right, { offset: rightWidth, client: rightWidth, scroll: rightWidth }],
+      [title, { offset: titleShown, client: titleShown, scroll: titleNatural }],
+    ])
+    return sizes.get(element) || null
+  }
+
+  const stubWidth = rowWidth =>
+    ["offsetWidth", "clientWidth", "scrollWidth"].forEach(property =>
+      jest.spyOn(HTMLElement.prototype, property, "get").mockImplementation(function () {
+        const size = layoutOf(this, rowWidth)
+        return size ? size[property.replace("Width", "")] : 0
+      })
+    )
+
+  const jsdomResizeObserver = window.ResizeObserver
+
+  beforeEach(() => {
+    window.ResizeObserver = class {
+      constructor(callback) {
+        this.callback = callback
+      }
+      observe() {
+        this.callback([])
+      }
+      disconnect() {}
+    }
+  })
+
+  afterEach(() => {
+    window.ResizeObserver = jsdomResizeObserver
+    jest.restoreAllMocks()
+  })
+
+  const renderFit = async (attributes = {}) => {
+    const { chart } = makeModern({ hasToolbox: true, enabledResetRange: true, ...attributes })
+    chart.doneFetch(fitPayload)
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+    act(() => chart.updateAttributes({ ...warning, ...zoomed() }))
+    renderWithChart(<Header />, { chart })
+    return chart
+  }
+
+  const visible = () => ({
+    zoom: !!screen.queryByTestId("chartZoomChip"),
+    ask: screen.queryByTestId("chartAnomalyPillAsk")?.textContent ?? null,
+    pill: screen.getByTestId("chartAnomalyPill").textContent.replace("Ask why", ""),
+    value: !!screen.queryByTestId("chartAttention-value"),
+    label: screen.queryByTestId("modernStatus-label")?.textContent ?? null,
+  })
+
+  it("shows everything at full detail when it fits", async () => {
+    stubWidth(2000)
+    await renderFit({ anomalyPillAsk: { label: "Ask why", icon: askIcon } })
+
+    expect(visible()).toEqual({
+      zoom: true,
+      ask: "Ask why",
+      pill: "Anomalous, peak 42%",
+      value: true,
+      label: "1 warning",
+    })
+  })
+
+  it("removes the zoom chip first, then the ask label, then shortens the pill and the alert", async () => {
+    stubWidth(2000)
+    await renderFit({ anomalyPillAsk: { label: "Ask why", icon: askIcon } })
+    const full = screen.getByTestId("chartHeader").firstElementChild.children[1].textContent.length
+    cleanup()
+    jest.restoreAllMocks()
+
+    const title = "System load".length * charWidth
+    stubWidth(title + full * charWidth - 5)
+    await renderFit({ anomalyPillAsk: { label: "Ask why", icon: askIcon } })
+    expect(visible()).toEqual({
+      zoom: false,
+      ask: "Ask why",
+      pill: "Anomalous, peak 42%",
+      value: true,
+      label: "1 warning",
+    })
+    cleanup()
+    jest.restoreAllMocks()
+
+    stubWidth(320)
+    await renderFit({ anomalyPillAsk: { label: "Ask why", icon: askIcon } })
+    expect(visible()).toMatchObject({ zoom: false, ask: "", pill: "Anomaly 42%", value: false })
+    cleanup()
+    jest.restoreAllMocks()
+
+    stubWidth(130)
+    await renderFit({ anomalyPillAsk: { label: "Ask why", icon: askIcon } })
+    expect(visible()).toEqual({ zoom: false, ask: "", pill: "42%", value: false, label: null })
+    expect(screen.getByTestId("modernStatus-dot")).toBeInTheDocument()
+  })
+
+  it("keeps more detail for a short title than for a long one at the same width", async () => {
+    stubWidth(560)
+    await renderFit({ anomalyPillAsk: { label: "Ask why", icon: askIcon }, title: "Load" })
+    const short = visible()
+    cleanup()
+
+    await renderFit({
+      anomalyPillAsk: { label: "Ask why", icon: askIcon },
+      title: "Load average of the system over the last fifteen minutes",
+    })
+    const long = visible()
+
+    expect(short.pill).toBe("Anomalous, peak 42%")
+    expect(long.pill).toBe("Anomaly 42%")
+  })
+
+  it("keeps the ask target clickable with its label as name and tooltip when only the icon shows", async () => {
+    stubWidth(320)
+    const chart = await renderFit({ anomalyPillAsk: { label: "Ask why", icon: askIcon } })
+    const onAsk = jest.fn()
+    chart.sdk.on("anomalyPillAskClick", onAsk)
+
+    const ask = screen.getByRole("button", { name: "Ask why" })
+    expect(ask).toHaveTextContent(/^$/)
+    expect(within(ask).getByTestId("askIcon")).toBeInTheDocument()
+
+    fireEvent.click(ask)
+    fireEvent.keyDown(ask, { key: "Enter" })
+    expect(onAsk).toHaveBeenCalledTimes(2)
+
+    fireEvent.mouseEnter(ask)
+    expect(await screen.findByText("Ask why")).toBeInTheDocument()
+  })
+
+  it("shows the full pill text on hover once the pill is shortened", async () => {
+    stubWidth(320)
+    await renderFit({ anomalyPillAsk: { label: "Ask why", icon: askIcon } })
+
+    fireEvent.mouseEnter(screen.getByText("Anomaly 42%"))
+    expect(await screen.findByText("Anomalous, peak 42%")).toBeInTheDocument()
+  })
+
+  it("shows the full alert on hover once only the dot remains", async () => {
+    stubWidth(130)
+    await renderFit({ anomalyPillAsk: { label: "Ask why", icon: askIcon } })
+    expect(screen.queryByText("1 warning")).not.toBeInTheDocument()
+    expect(screen.queryByText(/^31\.86/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/raised since/)).not.toBeInTheDocument()
+
+    fireEvent.mouseEnter(screen.getByTestId("chartAttention-status"))
+    expect(await screen.findByText("1 warning")).toBeInTheDocument()
+    expect(screen.getByText(/^31\.86/)).toBeInTheDocument()
+    expect(screen.getByText(/^load_average_15 raised since/)).toBeInTheDocument()
+  })
+
+  it("keeps the ask label when the ask target has no icon", async () => {
+    stubWidth(320)
+    await renderFit({ anomalyPillAsk: { label: "Ask why" } })
+
+    expect(screen.getByText("Anomaly 42%")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Ask why" })).toHaveTextContent("Ask why")
+  })
+
+  it("returns to the fuller detail once the alert clears", async () => {
+    stubWidth(320)
+    const chart = await renderFit({ anomalyPillAsk: { label: "Ask why", icon: askIcon } })
+    expect(visible()).toMatchObject({ pill: "Anomaly 42%", ask: "" })
+
+    act(() => chart.updateAttributes({ alerts: {}, overlays: {} }))
+
+    expect(visible()).toMatchObject({ pill: "Anomalous, peak 42%", ask: "Ask why" })
+  })
+
+  it("fits the header that appears when the chart leaves sparkline mode", async () => {
+    stubWidth(130)
+    const chart = await renderFit({
+      anomalyPillAsk: { label: "Ask why", icon: askIcon },
+      sparkline: true,
+    })
+    expect(screen.queryByTestId("chartHeader")).not.toBeInTheDocument()
+
+    act(() => chart.updateAttribute("sparkline", false))
+
+    expect(visible()).toMatchObject({ pill: "42%", label: null })
   })
 })

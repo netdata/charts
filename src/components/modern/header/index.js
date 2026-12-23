@@ -9,6 +9,7 @@ import Actions from "./actions"
 import Attention from "./attention"
 import AnomalyPill from "./anomalyPill"
 import ZoomChip from "./zoomChip"
+import { getDetail, useHeaderFit } from "./fit"
 import { useLeftElements } from "@/components/modern/leftElements"
 import reducedMotion from "@/components/helpers/reducedMotion"
 
@@ -64,6 +65,16 @@ const ModernHeader = ({ hasFilters = false }) => {
   const hideTitle = useAttributeValue("hideTitle")
   const sparkline = useAttributeValue("sparkline")
   const [filtersOpen, setFiltersOpen] = useAttribute("filtersOpen")
+  const { level, rowRef, leftRef, rightRef } = useHeaderFit([
+    useAttributeValue("after"),
+    useAttributeValue("before"),
+    useAttributeValue("enabledResetRange"),
+    useAttributeValue("alerts"),
+    useAttributeValue("overlays"),
+    useAttributeValue("anomalyPillAsk"),
+    useAttributeValue("showAnomalies"),
+  ])
+  const detail = getDetail(level)
 
   const open = hasFilters && !!filtersOpen
   const toggleFilters = () => setFiltersOpen(prev => !prev)
@@ -73,8 +84,15 @@ const ModernHeader = ({ hasFilters = false }) => {
 
   return (
     <Flex column gap={1} padding={[2, 3, 1]} data-testid="chartHeader" data-flavour="modern">
-      <Flex justifyContent="between" alignItems="center" gap={3}>
+      <Flex
+        ref={rowRef}
+        justifyContent="between"
+        alignItems="center"
+        gap={3}
+        data-fit-level={level}
+      >
         <Flex
+          ref={leftRef}
           alignItems="center"
           gap={2}
           height={{ min: "24px" }}
@@ -92,10 +110,10 @@ const ModernHeader = ({ hasFilters = false }) => {
             <Actions hasFilters={hasFilters} filtersOpen={open} onToggleFilters={toggleFilters} />
           )}
         </Flex>
-        <Flex alignItems="center" gap={2} flex={false}>
-          {hasToolbox && <ZoomChip inline />}
-          <AnomalyPill />
-          <Attention />
+        <Flex ref={rightRef} alignItems="center" gap={2} flex="shrink">
+          {hasToolbox && detail.zoom && <ZoomChip inline />}
+          <AnomalyPill label={detail.pill} askLabel={detail.askLabel} />
+          <Attention detail={detail.attention} />
           <DragHandle />
         </Flex>
       </Flex>

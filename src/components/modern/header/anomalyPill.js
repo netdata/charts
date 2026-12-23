@@ -1,6 +1,7 @@
 import styled from "styled-components"
-import { Flex, getReadableColor } from "@netdata/netdata-ui"
+import { Box, Flex, getReadableColor } from "@netdata/netdata-ui"
 import { useAttributeValue, useChart, usePayload } from "@/components/provider"
+import Tooltip from "@/components/tooltip"
 import { numeralsFont, radius } from "@/components/modern/tokens"
 import {
   formatAnomalyRate,
@@ -25,6 +26,10 @@ const Pill = styled(Flex).attrs({
   color: ${({ pillBackground, ...props }) => getReadableColor(pillBackground)(props)};
 `
 
+const Label = styled(Box).attrs({ as: "span" })`
+  white-space: nowrap;
+`
+
 const AskTarget = styled(Flex).attrs({
   as: "span",
   alignItems: "center",
@@ -34,11 +39,18 @@ const AskTarget = styled(Flex).attrs({
 })`
   color: inherit;
   margin-left: 8px;
-  padding-left: 8px;
+  padding: 0 4px 0 8px;
+  margin-right: -4px;
   border-left: 1px solid currentColor;
 `
 
-const AnomalyPill = () => {
+const labels = {
+  full: rate => `Anomalous, peak ${rate}%`,
+  short: rate => `Anomaly ${rate}%`,
+  rate: rate => `${rate}%`,
+}
+
+const AnomalyPill = ({ label = "full", askLabel = true }) => {
   const chart = useChart()
   usePayload()
   useAttributeValue("selectedLegendDimensions")
@@ -54,6 +66,10 @@ const AnomalyPill = () => {
   if (!periods) return null
 
   const rounded = formatAnomalyRate(chart, peak)
+  const fullLabel = labels.full(rounded)
+  const description = `${periods} anomalous ${periods === 1 ? "period" : "periods"} in this window, peak anomaly rate ${rounded}%`
+  const isShortened = label !== "full"
+  const askIconOnly = !askLabel && !!ask?.icon
 
   const activate = () => {
     chart.trigger("anomalyPillClick", summary)
@@ -70,7 +86,7 @@ const AnomalyPill = () => {
   return (
     <Pill
       pillBackground={getAnomalyColor(chart, peak)}
-      title={`${periods} anomalous ${periods === 1 ? "period" : "periods"} in this window, peak anomaly rate ${rounded}%`}
+      title={isShortened ? undefined : description}
       data-testid="chartAnomalyPill"
       {...(clickable && {
         role: "button",
@@ -85,22 +101,27 @@ const AnomalyPill = () => {
         },
       })}
     >
-      {`Anomalous, peak ${rounded}%`}
+      <Tooltip content={isShortened && { title: fullLabel, description }} align="bottom">
+        <Label>{labels[label](rounded)}</Label>
+      </Tooltip>
       {ask && (
-        <AskTarget
-          role="button"
-          tabIndex={0}
-          data-testid="chartAnomalyPillAsk"
-          onClick={activateAsk}
-          onKeyDown={event => {
-            if (event.key !== "Enter" && event.key !== " ") return
-            event.preventDefault()
-            activateAsk(event)
-          }}
-        >
-          {ask.icon}
-          {ask.label}
-        </AskTarget>
+        <Tooltip content={askIconOnly && ask.label} align="bottom">
+          <AskTarget
+            role="button"
+            tabIndex={0}
+            aria-label={askIconOnly ? ask.label : undefined}
+            data-testid="chartAnomalyPillAsk"
+            onClick={activateAsk}
+            onKeyDown={event => {
+              if (event.key !== "Enter" && event.key !== " ") return
+              event.preventDefault()
+              activateAsk(event)
+            }}
+          >
+            {ask.icon}
+            {!askIconOnly && ask.label}
+          </AskTarget>
+        </Tooltip>
       )}
     </Pill>
   )

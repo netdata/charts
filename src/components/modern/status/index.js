@@ -77,6 +77,7 @@ const StatusIndicator = ({
   names = [],
   description: givenDescription,
   onActivate,
+  hideLabel = false,
   "data-testid": testId = "modernStatus",
   ...rest
 }) => {
@@ -89,9 +90,10 @@ const StatusIndicator = ({
   const isCritical = status === "critical"
   const label = status === "clear" ? null : getStatusLabel({ status, count })
   const activation = getActivationProps(onActivate)
+  const details = hideLabel && label ? [label, ...toLines(description)] : description
 
   return (
-    <Tooltip content={<StatusDetails description={description} names={names} />} align="bottom">
+    <Tooltip content={<StatusDetails description={details} names={names} />} align="bottom">
       <Holder
         alignItems="center"
         flex={false}
@@ -106,7 +108,7 @@ const StatusIndicator = ({
         {...rest}
       >
         <Dot background={dotColors[status]} data-testid="modernStatus-dot" />
-        {!!label && (
+        {!!label && !hideLabel && (
           <Label tone={statusInk[status]} isStrong={isCritical} data-testid="modernStatus-label">
             {label}
           </Label>

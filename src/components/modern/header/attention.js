@@ -64,12 +64,31 @@ const useStatusAction = () => {
   return target ? { onActivate: () => setMoreMenu({ drill: [target.id] }) } : {}
 }
 
-const Raised = ({ status, count, value, names, when }) => {
+const Raised = ({ status, count, value, names, when, detailLevel }) => {
   const units = useUnitSign({ withoutConversion: true })
   const locale = useAttributeValue("locale")
   const tone = toneColor[status]
   const detail = useDetail({ names, when })
   const statusAction = useStatusAction()
+  const hasValue = value !== null && value !== undefined
+
+  if (detailLevel !== "full")
+    return (
+      <Flex alignItems="center" height="24px" data-testid="chartAttention" data-status={status}>
+        <StatusIndicator
+          status={status}
+          count={count}
+          names={names}
+          description={[
+            hasValue && [formatValue(value, locale), units].filter(Boolean).join(" "),
+            detail,
+          ]}
+          hideLabel={detailLevel === "dot"}
+          data-testid="chartAttention-status"
+          {...statusAction}
+        />
+      </Flex>
+    )
 
   return (
     <Flex column alignItems="end" gap={0.5} data-testid="chartAttention" data-status={status}>
@@ -81,7 +100,7 @@ const Raised = ({ status, count, value, names, when }) => {
           data-testid="chartAttention-status"
           {...statusAction}
         />
-        {value !== null && value !== undefined && (
+        {hasValue && (
           <Flex alignItems="baseline" gap={1}>
             <Value tone={tone} data-testid="chartAttention-value">
               {formatValue(value, locale)}
@@ -97,7 +116,7 @@ const Raised = ({ status, count, value, names, when }) => {
   )
 }
 
-const Attention = () => {
+const Attention = ({ detail = "full" }) => {
   const overlays = useAttributeValue("overlays")
   const alerts = useAttributeValue("alerts")
   const statusAction = useStatusAction()
@@ -122,7 +141,7 @@ const Attention = () => {
 
   const count = summary[attention.status].count || null
 
-  return <Raised {...attention} count={count} />
+  return <Raised {...attention} count={count} detailLevel={detail} />
 }
 
 export default Attention
