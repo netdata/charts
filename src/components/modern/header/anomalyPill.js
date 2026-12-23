@@ -32,6 +32,7 @@ const AskTarget = styled(Flex).attrs({
   flex: false,
   cursor: "pointer",
 })`
+  color: inherit;
   margin-left: 8px;
   padding-left: 8px;
   border-left: 1px solid currentColor;
