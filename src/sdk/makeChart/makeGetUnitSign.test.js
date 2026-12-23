@@ -92,7 +92,7 @@ describe("makeGetUnitSign", () => {
       withoutConversion: true,
     })
 
-    expect(result).toBe("decibel milliwatts")
+    expect(result).toBe("decibels milliwatt")
   })
 
   it("normalizes source duration units to seconds", () => {
