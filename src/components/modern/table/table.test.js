@@ -66,8 +66,6 @@ const renderTable = async (designFlavour, options) => {
   const chart = await makeTableChart(designFlavour, options)
   const result = renderWithChart(<TableChart {...options?.props} />, { chart })
 
-  await settle()
-
   const [rowGroups] = chart.getTableMatrix()
   if (Object.keys(rowGroups || {}).length)
     await waitFor(() =>
@@ -244,15 +242,13 @@ describe("modern table", () => {
       await user.click(screen.getByTestId("modernTable-searchToggle"))
       const input = within(screen.getByTestId("modernTableHeader")).getByRole("textbox")
       await user.type(input, "sda")
-      await settle(700)
 
-      expect(chart.getAttribute("searchQuery")).toBe("sda")
+      await waitFor(() => expect(chart.getAttribute("searchQuery")).toBe("sda"))
       expect(screen.getByTestId("modernTable-searchToggle")).toHaveAttribute("aria-pressed", "true")
 
       await user.click(screen.getByTestId("modernTable-searchToggle"))
-      await settle()
 
-      expect(chart.getAttribute("searchQuery")).toBe("")
+      await waitFor(() => expect(chart.getAttribute("searchQuery")).toBe(""))
       expect(within(container).queryByRole("textbox")).not.toBeInTheDocument()
     })
 
@@ -498,9 +494,8 @@ describe("modern table chrome", () => {
     expect(findReads()).toHaveAttribute("aria-checked", "true")
 
     await user.click(findReads())
-    await settle()
 
-    expect(columnCells(container, "valuedisk_io_reads")).toHaveLength(0)
+    await waitFor(() => expect(columnCells(container, "valuedisk_io_reads")).toHaveLength(0))
     expect(findReads()).toHaveAttribute("aria-checked", "false")
   })
   it("swaps the scope line for the filter chips and back from the close control", async () => {
@@ -695,9 +690,8 @@ describe("modern table merged labels", () => {
     expect(sortedHeader()).not.toHaveAttribute("data-sorted")
 
     await user.click(screen.getByTestId("modernTable-mergedSort"))
-    await settle()
 
-    expect(sortedHeader()).toHaveAttribute("data-sorted", "desc")
+    await waitFor(() => expect(sortedHeader()).toHaveAttribute("data-sorted", "desc"))
     expect(names()[0]).toContain("nd-child-unpaid07")
     expect(names()[names().length - 1]).toContain("lab-cloud-unpaid")
     screen
@@ -706,9 +700,8 @@ describe("modern table merged labels", () => {
       .forEach(header => expect(header).not.toHaveAttribute("data-sorted"))
 
     await user.click(screen.getByTestId("modernTable-mergedSort"))
-    await settle()
 
-    expect(sortedHeader()).toHaveAttribute("data-sorted", "asc")
+    await waitFor(() => expect(sortedHeader()).toHaveAttribute("data-sorted", "asc"))
     expect(names()[0]).toContain("lab-cloud-unpaid")
   })
 
@@ -723,9 +716,10 @@ describe("modern table merged labels", () => {
     expect(node).toHaveAttribute("aria-checked", "false")
 
     await user.click(node)
-    await settle()
 
-    expect(columnCells(container, "labelNode2")).toHaveLength(getRows(container).length)
+    await waitFor(() =>
+      expect(columnCells(container, "labelNode2")).toHaveLength(getRows(container).length)
+    )
     expect(screen.queryByTestId("modernTable-mergedLabel")).not.toBeInTheDocument()
     expect(screen.queryByTestId("modernTable-mergedSort")).not.toBeInTheDocument()
   })
@@ -860,7 +854,6 @@ describe("modern table value focus", () => {
       await new Promise(resolve => setTimeout(resolve, 0))
     })
     const result = renderWithChart(<TableChart />, { chart })
-    await settle()
     await waitFor(() =>
       expect(
         result.container.querySelector('[data-testid^="netdata-table-cell-value"]')

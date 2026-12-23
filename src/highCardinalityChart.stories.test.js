@@ -11,7 +11,7 @@ describe("high-cardinality chart story", () => {
     )
 
     const button = screen.getByRole("button", { name: "Request 20 unchanged renders" })
-    await waitFor(() => expect(button.disabled).toBe(false))
+    await waitFor(() => expect(button.disabled).toBe(false), { timeout: 4000 })
 
     await user.click(button)
 

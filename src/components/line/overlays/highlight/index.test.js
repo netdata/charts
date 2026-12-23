@@ -112,6 +112,57 @@ describe("highlight panel", () => {
     ])
   })
 
+  it("renders a heading above a group of host actions, ahead of the ungrouped ones", async () => {
+    const { user } = await renderFocused({
+      attributes: {
+        rangeActions: () => [
+          { id: "a", label: "Explain this range", group: "Netdata AI", onSelect: jest.fn() },
+          { id: "b", label: "Find the likely cause", group: "Netdata AI", onSelect: jest.fn() },
+          { id: "c", label: "What changed", onSelect: jest.fn() },
+        ],
+      },
+    })
+
+    const menu = await openMenu(user)
+    const heading = within(menu).getByText("Netdata AI")
+
+    expect(within(menu).getAllByText("Netdata AI")).toHaveLength(1)
+    expect(itemLabels(menu).slice(0, 3)).toEqual([
+      "Explain this range",
+      "Find the likely cause",
+      "What changed",
+    ])
+    expect(
+      heading.compareDocumentPosition(screen.getByTestId("highlight-action-a")) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    expect(
+      heading.compareDocumentPosition(screen.getByTestId("highlight-action-c")) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  })
+
+  it("renders an action's icon", async () => {
+    const { user } = await renderFocused({
+      attributes: {
+        rangeActions: () => [
+          {
+            id: "a",
+            label: "Explain this range",
+            icon: <span data-testid="ai-icon" />,
+            onSelect: jest.fn(),
+          },
+        ],
+      },
+    })
+
+    await openMenu(user)
+
+    expect(
+      within(screen.getByTestId("highlight-action-a")).getByTestId("ai-icon")
+    ).toBeInTheDocument()
+  })
+
   it("passes the chart, the range in seconds and the period to rangeActions", async () => {
     const rangeActions = jest.fn(() => [])
     const { chart, user } = await renderFocused({ attributes: { rangeActions } })

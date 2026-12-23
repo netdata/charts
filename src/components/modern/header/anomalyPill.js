@@ -2,7 +2,12 @@ import styled from "styled-components"
 import { Flex, getReadableColor } from "@netdata/netdata-ui"
 import { useAttributeValue, useChart, usePayload } from "@/components/provider"
 import { numeralsFont, radius } from "@/components/modern/tokens"
-import { formatAnomalyRate, getAnomalyColor, getAnomalySummary } from "@/components/modern/anomaly"
+import {
+  formatAnomalyRate,
+  getAnomalyColor,
+  getAnomalySummary,
+  getAnomalyWindow,
+} from "@/components/modern/anomaly"
 
 const Pill = styled(Flex).attrs({
   as: "span",
@@ -20,6 +25,19 @@ const Pill = styled(Flex).attrs({
   color: ${({ pillBackground, ...props }) => getReadableColor(pillBackground)(props)};
 `
 
+const AskTarget = styled(Flex).attrs({
+  as: "span",
+  alignItems: "center",
+  gap: 1,
+  flex: false,
+  cursor: "pointer",
+})`
+  color: inherit;
+  margin-left: 8px;
+  padding-left: 8px;
+  border-left: 1px solid currentColor;
+`
+
 const AnomalyPill = () => {
   const chart = useChart()
   usePayload()
@@ -27,6 +45,7 @@ const AnomalyPill = () => {
   useAttributeValue("theme")
   const showAnomalies = useAttributeValue("showAnomalies")
   const clickable = !!useAttributeValue("anomalyPillClick")
+  const ask = useAttributeValue("anomalyPillAsk")
 
   if (!showAnomalies) return null
 
@@ -39,6 +58,13 @@ const AnomalyPill = () => {
   const activate = () => {
     chart.trigger("anomalyPillClick", summary)
     chart.sdk.trigger("anomalyPillClick", chart, summary)
+  }
+
+  const activateAsk = event => {
+    event.stopPropagation()
+    const askSummary = { ...summary, ...getAnomalyWindow(chart, summary) }
+    chart.trigger("anomalyPillAskClick", askSummary)
+    chart.sdk.trigger("anomalyPillAskClick", chart, askSummary)
   }
 
   return (
@@ -60,6 +86,22 @@ const AnomalyPill = () => {
       })}
     >
       {`Anomalous, peak ${rounded}%`}
+      {ask && (
+        <AskTarget
+          role="button"
+          tabIndex={0}
+          data-testid="chartAnomalyPillAsk"
+          onClick={activateAsk}
+          onKeyDown={event => {
+            if (event.key !== "Enter" && event.key !== " ") return
+            event.preventDefault()
+            activateAsk(event)
+          }}
+        >
+          {ask.icon}
+          {ask.label}
+        </AskTarget>
+      )}
     </Pill>
   )
 }

@@ -34,7 +34,7 @@ const load = async (attributes = {}, options = {}) => {
   })
   const result = renderWithChart(<Gauge />, { chart, ...options })
   await act(async () => {
-    chart.fetch()
+    await chart.fetch()
     await new Promise(resolve => setTimeout(resolve, 50))
   })
   return { ...result, chart }
