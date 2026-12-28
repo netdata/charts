@@ -25,8 +25,7 @@ const rows = [
   [10, 20, 30, 40, 50, 60],
 ]
 
-// The format of a chart over time in the response of a Function.
-const makeTimeChart = (ids, values, { names = ids, labels = ids } = {}) => ({
+const makeFunctionTimeChart = (ids, values, { names = ids, labels = ids } = {}) => ({
   db: { update_every: barWidth },
   view: {
     title: "Waiting requests",
@@ -53,9 +52,8 @@ const makeTimeChart = (ids, values, { names = ids, labels = ids } = {}) => ({
   },
 })
 
-// Log explorers send the names of the values as labels, and no priorities.
 const makeLogHistogram = (names, values) => {
-  const payload = makeTimeChart(
+  const payload = makeFunctionTimeChart(
     names.map((_, index) => `value-${index}`),
     values,
     { names, labels: names }
@@ -126,7 +124,7 @@ describe("chart type of a payload", () => {
     "keeps the stacked bars of a Function for %j",
     async ids => {
       const chart = await load(
-        makeTimeChart(ids, [
+        makeFunctionTimeChart(ids, [
           [1, 2],
           [null, 4],
         ])
@@ -162,7 +160,7 @@ describe("series named like members of Object.prototype", () => {
   afterEach(() => getLeakedMembers().forEach(name => delete Object.prototype[name]))
 
   it("keeps every value with its series", async () => {
-    const chart = await load(makeTimeChart(seriesIds, rows))
+    const chart = await load(makeFunctionTimeChart(seriesIds, rows))
 
     expect(chart.getAttribute("error")).toBeNull()
     expect(chart.getDimensionIds()).toEqual(seriesIds)
@@ -172,16 +170,16 @@ describe("series named like members of Object.prototype", () => {
   })
 
   it("does not change the objects of other charts", async () => {
-    const payload = makeTimeChart(["__proto__,leaked", "sales,leaked"], [[1, 2]])
+    const payload = makeFunctionTimeChart(["__proto__,leaked", "sales,leaked"], [[1, 2]])
     payload.view.dimensions.grouped_by = ["dimension", "node"]
     await load(payload)
-    await load(makeTimeChart(seriesIds, rows))
+    await load(makeFunctionTimeChart(seriesIds, rows))
 
     expect(getLeakedMembers()).toEqual([])
   })
 
   it("finds nothing for such a name when the payload does not have it", async () => {
-    const chart = await load(makeTimeChart(["sales"], [[1], [2]]))
+    const chart = await load(makeFunctionTimeChart(["sales"], [[1], [2]]))
 
     inheritedNames.forEach(id => {
       expect(chart.getDimensionIndex(id)).toBeUndefined()
@@ -190,7 +188,7 @@ describe("series named like members of Object.prototype", () => {
   })
 
   it("gives every series its own color", async () => {
-    const chart = await load(makeTimeChart(seriesIds, rows))
+    const chart = await load(makeFunctionTimeChart(seriesIds, rows))
     const colors = seriesIds.map(id => chart.selectDimensionColor(id))
 
     expect(colors).toEqual(colors.map(() => expect.stringMatching(/^#[0-9A-F]{6}$/i)))
@@ -202,7 +200,7 @@ describe("series named like members of Object.prototype", () => {
       ["sales", "#123456"],
       ["__proto__", "#654321"],
     ])
-    const chart = await load(makeTimeChart(seriesIds, rows), { colors })
+    const chart = await load(makeFunctionTimeChart(seriesIds, rows), { colors })
     const selected = seriesIds.map(id => chart.selectDimensionColor(id))
 
     expect(chart.selectDimensionColor("sales")).toBe("#123456")
@@ -212,7 +210,7 @@ describe("series named like members of Object.prototype", () => {
   })
 
   it("converts units with the range of each series", async () => {
-    const payload = makeTimeChart(
+    const payload = makeFunctionTimeChart(
       seriesIds,
       rows.map(row => row.map((value, index) => (index === 5 ? value : value * 1024 * 1024)))
     )
@@ -227,7 +225,7 @@ describe("series named like members of Object.prototype", () => {
   })
 
   it.each(inheritedNames)("shows only %s when it is selected", async id => {
-    const chart = await load(makeTimeChart(seriesIds, rows))
+    const chart = await load(makeFunctionTimeChart(seriesIds, rows))
 
     act(() => chart.toggleDimensionId(id))
 
@@ -236,9 +234,9 @@ describe("series named like members of Object.prototype", () => {
   })
 
   it.each([
-    ["dygraph", "a Function", makeTimeChart(seriesIds, rows)],
+    ["dygraph", "a Function", makeFunctionTimeChart(seriesIds, rows)],
     ["dygraph", "a log histogram", makeLogHistogram(seriesIds, rows)],
-    ["uplot", "a Function", makeTimeChart(seriesIds, rows)],
+    ["uplot", "a Function", makeFunctionTimeChart(seriesIds, rows)],
     ["uplot", "a log histogram", makeLogHistogram(seriesIds, rows)],
   ])("draws every series with %s from %s", async (chartLibrary, _, payload) => {
     const chart = await load(payload, { chartLibrary })
@@ -250,7 +248,7 @@ describe("series named like members of Object.prototype", () => {
   })
 
   it("draws only the selected series", async () => {
-    const chart = await load(makeTimeChart(seriesIds, rows), { chartLibrary: "dygraph" })
+    const chart = await load(makeFunctionTimeChart(seriesIds, rows), { chartLibrary: "dygraph" })
     act(() => chart.toggleDimensionId("__proto__"))
     const drawn = await draw(chart)
 
@@ -261,7 +259,7 @@ describe("series named like members of Object.prototype", () => {
   })
 
   it("lists every series in the legend", async () => {
-    const chart = await load(makeTimeChart(seriesIds, rows), { chartLibrary: "uplot" })
+    const chart = await load(makeFunctionTimeChart(seriesIds, rows), { chartLibrary: "uplot" })
 
     renderWithChart(<Line />, { chart })
     await act(() => new Promise(resolve => setTimeout(resolve, 0)))
@@ -272,7 +270,7 @@ describe("series named like members of Object.prototype", () => {
   })
 
   it("shows every series with its value in the tooltip", async () => {
-    const chart = await load(makeTimeChart(seriesIds, rows))
+    const chart = await load(makeFunctionTimeChart(seriesIds, rows))
     chart.updateAttribute("hoverX", [start * 1000, "sales"])
 
     renderWithChart(<Dimensions />, { chart })
@@ -287,7 +285,7 @@ describe("series named like members of Object.prototype", () => {
   })
 
   it("keeps the statistics of each series in the modern legend", async () => {
-    const chart = await load(makeTimeChart(seriesIds, rows), { designFlavour: "modern" })
+    const chart = await load(makeFunctionTimeChart(seriesIds, rows), { designFlavour: "modern" })
     const { result } = renderHookWithChart(() => useLegendRows({ withStats: true }), { chart })
 
     expect(Object.keys(result.current.stats)).toEqual(seriesIds)
@@ -296,7 +294,9 @@ describe("series named like members of Object.prototype", () => {
   })
 
   it("scales the table column of each series", async () => {
-    const chart = await load(makeTimeChart(seriesIds, rows), { tableColumns: ["dimension"] })
+    const chart = await load(makeFunctionTimeChart(seriesIds, rows), {
+      tableColumns: ["dimension"],
+    })
     const [rowGroups, contextGroups] = chart.getTableMatrix()
 
     expect(Object.values(rowGroups)).toEqual([seriesIds])

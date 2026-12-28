@@ -1,5 +1,4 @@
-// dygraphs keys plain objects by series name, so a series called "__proto__" or "hasOwnProperty"
-// breaks it. Such labels get a prefix that no label starts with.
+// dygraphs keys plain objects by series name, so names like "__proto__" break it
 const prefix = "\u0000"
 
 export const toSeriesName = label => (label in Object.prototype ? `${prefix}${label}` : label)
