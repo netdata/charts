@@ -71,18 +71,18 @@ export default ({ sdk, parent, attributes } = {}) => {
 
   const getChildren = () => children
 
-  let colorsByGroupId = {}
+  const colorsByGroupId = new Map()
 
   const getNextColor = (getNext, groupId, id) => {
-    if (!(groupId in colorsByGroupId)) colorsByGroupId[groupId] = {}
+    if (!colorsByGroupId.has(groupId)) colorsByGroupId.set(groupId, new Map())
 
-    const byId = colorsByGroupId[groupId]
+    const byId = colorsByGroupId.get(groupId)
 
-    if (id in byId) return byId[id]
+    if (byId.has(id)) return byId.get(id)
 
-    const chartColor = getNext(Object.keys(byId).length)
+    const chartColor = getNext(byId.size)
 
-    byId[id] = chartColor
+    byId.set(id, chartColor)
 
     return chartColor
   }
@@ -93,7 +93,7 @@ export default ({ sdk, parent, attributes } = {}) => {
     node.destroy()
     children.forEach(node => node.destroy())
     children = []
-    colorsByGroupId = {}
+    colorsByGroupId.clear()
     setTimeout(() => (node = null), 2000)
   }
 

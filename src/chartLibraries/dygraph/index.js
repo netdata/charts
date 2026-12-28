@@ -25,6 +25,7 @@ import crosshair, { drawCrosshairLine, clearInteractionLayer, drawHoverCell } fr
 import { makeDivergingStackedDataHandler } from "./divergingStack"
 import makeDygraphWithoutLegend from "./makeDygraph"
 import { makeReusableLineDataHandler } from "./reusableLineDataHandler"
+import { toSeriesName } from "./seriesNames"
 import isInXRange from "@/helpers/isInXRange"
 import { resolveXAxisTimeStyle } from "@/sdk/makeIntls"
 
@@ -76,7 +77,7 @@ export default (sdk, chart) => {
       // timingName: chart.getId(),
       legend: "never",
       showLabelsOnHighlight: false,
-      labels: isEmpty ? ["X"] : labels,
+      labels: isEmpty ? ["X"] : labels.map(toSeriesName),
 
       dateWindow: chart.getDateWindow(),
       clickCallback: executeLatest.add((...args) => chartUI.trigger("click", ...args)),
@@ -513,7 +514,7 @@ export default (sdk, chart) => {
 
     return {
       file: isEmpty ? [[0]] : data,
-      labels: isEmpty ? ["X"] : labels,
+      labels: isEmpty ? ["X"] : labels.map(toSeriesName),
       dateWindow,
       valueRange: isHeatmap(chartType)
         ? staticValueRange

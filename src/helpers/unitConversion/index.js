@@ -25,7 +25,7 @@ const getUnitsByDimension = (chart, unitsKey, result, min, max) =>
     })
 
     return h
-  }, {})
+  }, Object.create(null))
 
 const baseConvert = (chart, unitsKey = "units", min, max) => {
   const result = chart.getPayload()

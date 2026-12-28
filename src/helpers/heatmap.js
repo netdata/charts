@@ -55,8 +55,11 @@ export const getMarkedHeatmapCell = (chart, getXRange) => {
 
 const regex = /(.+)_(-?\d+?\.?(\d+)?|\+[Ii]nf)$/
 
+// Metrics never ask for stackedBar. Functions do, for series named after hosts, databases or users.
 export const heatmapOrChartType = (ids, chartType) =>
-  Array.isArray(ids) && ids.length && ids.every(id => id.match(regex)) ? "heatmap" : chartType
+  chartType !== "stackedBar" && Array.isArray(ids) && ids.length && ids.every(id => id.match(regex))
+    ? "heatmap"
+    : chartType
 
 export const heatmapDefaultPalette = [
   "rgb(62, 73, 137)",
