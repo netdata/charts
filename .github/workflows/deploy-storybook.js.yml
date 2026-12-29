@@ -1,35 +1,43 @@
+name: Deploy Storybook
+
 on:
   push:
     branches:
       - main
-
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+  workflow_dispatch:
 
 jobs:
-  deploy:
-    environment:
-      url: ${{ steps.build-publish.outputs.page_url }}
-
+  build:
     runs-on: ubuntu-latest
-
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Use node 24.22.2
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
         with:
-          node-version: "24.22.2"
+          persist-credentials: false
 
-      - name: Install yarn
-        run: npm install -g yarn
-
-      - uses: bitovi/github-actions-storybook-to-github-pages@v1.0.3
+      - uses: actions/setup-node@v7
         with:
-          install_command: yarn install # default: npm ci
-          build_command: yarn build-storybook # default: npm run build-storybook
-          path: storybook-static # default: dist/storybook
-          checkout: false # default: true
-          caching: true
+          node-version-file: .nvmrc
+          cache: yarn
+
+      - run: yarn install --frozen-lockfile
+      - run: yarn build-storybook
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: storybook-static
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
