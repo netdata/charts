@@ -22,6 +22,7 @@ export default chartUI => plotter => {
   const getColor = makeGetColor(chartUI.chart)
 
   series.forEach((seriesName, j) => {
+    if (seriesName === null) return
     const index = chartUI.chart.getHeatmapYIndex(seriesName)
 
     if (index === -1) return

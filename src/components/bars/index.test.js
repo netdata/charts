@@ -147,6 +147,9 @@ describe("BarsChart", () => {
       expect(getSort("dim", "default")).toBe("default")
       expect(getSort("dim", "nameAsc")).toBe("nameAsc")
       expect(getSort("dim", undefined)).toBe("valueDesc")
+      expect(getSort("constructor", "nameAsc")).toBe("nameAsc")
+      expect(getSort("__proto__", "nameAsc")).toBe("nameAsc")
+      expect(getSort("default", "nameAsc")).toBe("nameAsc")
       expect(getSort("ANOMALY_RATE", "default")).toBe("anomalyDesc")
     })
 

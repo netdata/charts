@@ -1,5 +1,6 @@
 import uPlot from "uplot"
 import { debounce } from "throttle-debounce"
+import { getHoverArgs, getHoverRow } from "@/helpers/hoverRows"
 import makeChartUI from "@/sdk/makeChartUI"
 import { makeAxisTicks } from "@/helpers/ticks"
 import convert from "@/helpers/units"
@@ -1071,7 +1072,7 @@ export default (sdk, chart) => {
     if (!isHeatmap(chart) || !chart.getAttribute("heatmapHoverCell")) return
     if (!Array.isArray(hoverX)) return
 
-    const [timestamp, id] = hoverX
+    const { x: timestamp, row: id } = getHoverRow(hoverX)
     const cell = findHeatmapCell(chart, timestamp, id, () => getXRangeMs(self))
     const x = cell && self.data[0]?.[cell.row]
     if (x == null) return
@@ -1182,15 +1183,16 @@ export default (sdk, chart) => {
     if (!hovering) hovering = true
 
     const timestamp = self.data[0][idx] * 1000
-    const dimensionId = getHoverDimension(self)
+    const target = getHoverDimension(self)
 
-    if (timestamp === lastHoverTimestamp && dimensionId === lastHoverDimension) return
+    if (timestamp === lastHoverTimestamp && target === lastHoverDimension) return
 
     lastHoverTimestamp = timestamp
-    lastHoverDimension = dimensionId
+    lastHoverDimension = target
 
-    sdk.trigger("highlightHover", chart, timestamp, dimensionId)
-    chart.trigger("highlightHover", timestamp, dimensionId)
+    const args = getHoverArgs(timestamp, target)
+    sdk.trigger("highlightHover", chart, ...args)
+    chart.trigger("highlightHover", ...args)
   }
 
   const emitNav = (name, ...args) => sdk.trigger(name, chart, ...args)
@@ -1628,10 +1630,11 @@ export default (sdk, chart) => {
       if (offsetX < 0 || offsetX > rect.width) return
 
       const xMs = snapToRow(u.posToVal(offsetX, "x") * 1000)
-      const dimensionId = getHoverDimension(u)
+      const target = getHoverDimension(u)
+      const dimensionId = target?.band ?? target
 
       if (isHeatmap(chart) && chart.getAttribute("heatmapCellClick")) {
-        if (chart.getHeatmapYIndex(dimensionId) === -1) return
+        if (target?.band || chart.getHeatmapYIndex(dimensionId) === -1) return
 
         emitNav("heatmapCellClick", xMs, dimensionId)
         chart.trigger("heatmapCellClick", xMs, dimensionId)

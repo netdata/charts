@@ -67,10 +67,10 @@ describe("uplot hover dimension resolution", () => {
     const getDim = makeGetHoverDimension(chart)
 
     u.cursor = { left: 100, top: 5, idx: 0 }
-    expect(getDim(u)).toBe("ANOMALY_RATE")
+    expect(getDim(u).band).toBe("ANOMALY_RATE")
 
     u.cursor = { left: 100, top: u.over.clientHeight - 2, idx: 0 }
-    expect(getDim(u)).toBe("ANNOTATIONS")
+    expect(getDim(u).band).toBe("ANNOTATIONS")
 
     teardown()
   })
@@ -223,10 +223,10 @@ describe("uplot hover dimension resolution — heatmap", () => {
     const { bottom, top } = edgeIds(chart)
 
     u.cursor = { left: 100, top: 2, idx: 0 }
-    expect(getDim(u)).toBe("ANOMALY_RATE")
+    expect(getDim(u).band).toBe("ANOMALY_RATE")
 
     u.cursor = { left: 100, top: u.over.clientHeight - 2, idx: 0 }
-    expect(getDim(u)).toBe("ANNOTATIONS")
+    expect(getDim(u).band).toBe("ANNOTATIONS")
 
     u.cursor = { left: 100, top: 2, idx: 1 }
     expect(getDim(u)).toBe(top)

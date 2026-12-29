@@ -8,6 +8,7 @@ import {
 } from "@jest/testUtilities"
 import { Line } from "@/components/line"
 import Dimensions from "@/components/line/popover/dimensions"
+import Tooltip from "@/components/modern/legend/tooltip"
 import { getContextScale } from "@/components/modern/table/scale"
 import { useLegendRows } from "@/components/modern/legend/useLegendRows"
 
@@ -18,8 +19,16 @@ const objectMembers = Object.getOwnPropertyNames(Object.prototype)
 const getLeakedMembers = () =>
   Object.getOwnPropertyNames(Object.prototype).filter(name => !objectMembers.includes(name))
 
-const inheritedNames = ["constructor", "toString", "__proto__", "hasOwnProperty", "valueOf"]
-const seriesIds = [...inheritedNames, "sales"]
+const serviceIds = {
+  Checkout: "constructor",
+  Search: "toString",
+  Billing: "__proto__",
+  Inventory: "hasOwnProperty",
+  Shipping: "valueOf",
+}
+const prototypeKeys = Object.values(serviceIds)
+const seriesIds = [...prototypeKeys, "sales"]
+const serviceNames = [...Object.keys(serviceIds), "Sales"]
 const rows = [
   [1, 2, 3, 4, 5, 6],
   [10, 20, 30, 40, 50, 60],
@@ -90,33 +99,20 @@ const load = async (payload, attributes = {}) => {
   return chart
 }
 
-const draw = async chart => {
+const withMountedChart = async (chart, check) => {
   const element = document.createElement("div")
-  Object.defineProperties(element, {
-    clientWidth: { value: 800 },
-    clientHeight: { value: 300 },
-  })
   element.style.width = "800px"
   element.style.height = "300px"
   document.body.appendChild(element)
 
-  await act(async () => {
-    chart.getUI().mount(element)
-    await new Promise(resolve => setTimeout(resolve, 0))
-  })
-
-  const colors = [...element.querySelectorAll("canvas")].flatMap(canvas =>
-    canvas
-      .getContext("2d")
-      .__getEvents()
-      .filter(({ type }) => type === "fillStyle")
-      .map(({ props }) => String(props.value).toLowerCase())
-  )
-
-  chart.getUI().unmount()
-  element.remove()
-
-  return new Set(colors)
+  const ui = chart.getUI()
+  try {
+    await act(async () => ui.mount(element))
+    await check(ui)
+  } finally {
+    ui.unmount()
+    element.remove()
+  }
 }
 
 describe("chart type of a payload", () => {
@@ -156,7 +152,7 @@ describe("chart type of a payload", () => {
   )
 })
 
-describe("series named like members of Object.prototype", () => {
+describe("chart data with series IDs or labels matching Object.prototype keys", () => {
   afterEach(() => getLeakedMembers().forEach(name => delete Object.prototype[name]))
 
   it("keeps every value with its series", async () => {
@@ -181,7 +177,7 @@ describe("series named like members of Object.prototype", () => {
   it("finds nothing for such a name when the payload does not have it", async () => {
     const chart = await load(makeFunctionTimeChart(["sales"], [[1], [2]]))
 
-    inheritedNames.forEach(id => {
+    prototypeKeys.forEach(id => {
       expect(chart.getDimensionIndex(id)).toBeUndefined()
       expect(chart.getDimensionValue(id, 0)).toBeNull()
     })
@@ -219,12 +215,12 @@ describe("series named like members of Object.prototype", () => {
     const chart = await load(payload)
 
     expect(seriesIds.map(id => chart.getUnitAttributes(id).prefix)).toEqual([
-      ...inheritedNames.map(() => "Mi"),
+      ...prototypeKeys.map(() => "Mi"),
       "",
     ])
   })
 
-  it.each(inheritedNames)("shows only %s when it is selected", async id => {
+  it.each(prototypeKeys)("shows only the selected series with ID %j", async id => {
     const chart = await load(makeFunctionTimeChart(seriesIds, rows))
 
     act(() => chart.toggleDimensionId(id))
@@ -233,45 +229,79 @@ describe("series named like members of Object.prototype", () => {
     expect(seriesIds.filter(chart.isDimensionVisible)).toEqual([id])
   })
 
-  it.each([
-    ["dygraph", "a Function", makeFunctionTimeChart(seriesIds, rows)],
-    ["dygraph", "a log histogram", makeLogHistogram(seriesIds, rows)],
-    ["uplot", "a Function", makeFunctionTimeChart(seriesIds, rows)],
-    ["uplot", "a log histogram", makeLogHistogram(seriesIds, rows)],
-  ])("draws every series with %s from %s", async (chartLibrary, _, payload) => {
-    const chart = await load(payload, { chartLibrary })
-    const drawn = await draw(chart)
+  describe.each([
+    ["a Function", makeFunctionTimeChart],
+    ["a log histogram", makeLogHistogram],
+  ])("rendering %s", (_, makePayload) => {
+    it("keeps every service's data and color in uPlot", async () => {
+      const payload = makePayload(seriesIds, rows)
+      const chart = await load(payload, { chartLibrary: "uplot", designFlavour: "modern" })
 
-    payload.view.dimensions.ids.forEach(id => {
-      expect(drawn).toContain(chart.selectDimensionColor(id).toLowerCase())
+      await withMountedChart(chart, ui => {
+        const plot = ui.getUPlot()
+        payload.view.dimensions.ids.forEach((id, index) => {
+          const series = plot.series[index + 1]
+          expect(series).toMatchObject({ label: id, show: true })
+          expect(series.stroke(plot, index + 1)).toBe(chart.selectDimensionColor(id))
+          expect(plot.data[index + 1]).toEqual(rows.map(row => row[index]))
+        })
+      })
+    })
+
+    it("keeps every service's data and color in Dygraph", async () => {
+      const payload = makePayload(seriesIds, rows)
+      const chart = await load(payload, { chartLibrary: "dygraph" })
+
+      await withMountedChart(chart, ui => {
+        const graph = ui.getDygraph()
+        const labels = graph.getLabels()
+        payload.view.dimensions.ids.forEach((id, index) => {
+          const series = graph.getPropertiesForSeries(labels[index + 1])
+          expect(series).toMatchObject({
+            column: index + 1,
+            visible: true,
+            color: chart.selectDimensionColor(id),
+          })
+          rows.forEach((row, i) => expect(graph.getValue(i, series.column)).toBe(row[index]))
+        })
+      })
     })
   })
 
-  it("draws only the selected series", async () => {
-    const chart = await load(makeFunctionTimeChart(seriesIds, rows), { chartLibrary: "dygraph" })
-    act(() => chart.toggleDimensionId("__proto__"))
-    const drawn = await draw(chart)
+  it.each(["uplot", "dygraph"])("shows only the selected service in %s", async chartLibrary => {
+    const chart = await load(makeFunctionTimeChart(seriesIds, rows, { names: serviceNames }), {
+      chartLibrary,
+    })
+    act(() => chart.toggleDimensionId(serviceIds.Billing))
 
-    seriesIds.forEach(id => {
-      const color = chart.selectDimensionColor(id).toLowerCase()
-      expect([id, drawn.has(color)]).toEqual([id, id === "__proto__"])
+    await withMountedChart(chart, ui => {
+      const visible =
+        chartLibrary === "uplot"
+          ? ui
+              .getUPlot()
+              .series.slice(1)
+              .map(series => series.show)
+          : ui.getDygraph().visibility().slice(0, seriesIds.length)
+      expect(visible).toEqual(seriesIds.map(id => id === serviceIds.Billing))
     })
   })
 
-  it("lists every series in the legend", async () => {
-    const chart = await load(makeFunctionTimeChart(seriesIds, rows), { chartLibrary: "uplot" })
+  it("lists each service by its display name in the legend", async () => {
+    const chart = await load(makeFunctionTimeChart(seriesIds, rows, { names: serviceNames }), {
+      chartLibrary: "uplot",
+    })
 
     renderWithChart(<Line />, { chart })
     await act(() => new Promise(resolve => setTimeout(resolve, 0)))
 
     const legend = screen.getAllByTestId("chartLegendDimension")
     expect(legend).toHaveLength(seriesIds.length)
-    seriesIds.forEach((id, index) => expect(legend[index]).toHaveTextContent(id))
+    serviceNames.forEach((name, index) => expect(legend[index]).toHaveTextContent(name))
   })
 
-  it("shows every series with its value in the tooltip", async () => {
-    const chart = await load(makeFunctionTimeChart(seriesIds, rows))
-    chart.updateAttribute("hoverX", [start * 1000, "sales"])
+  it("sorts the tooltip by value when hovering Billing", async () => {
+    const chart = await load(makeFunctionTimeChart(seriesIds, rows, { names: serviceNames }))
+    chart.updateAttribute("hoverX", [start * 1000, serviceIds.Billing])
 
     renderWithChart(<Dimensions />, { chart })
 
@@ -281,7 +311,75 @@ describe("series named like members of Object.prototype", () => {
         within(row).getByTestId("chartDimensions-name").textContent,
         Number(within(row).getAllByTestId("chartDimensions-value")[0].textContent),
       ])
-    expect(new Map(values)).toEqual(new Map(seriesIds.map((id, index) => [id, rows[0][index]])))
+    expect(values).toEqual(serviceNames.map((name, index) => [name, rows[0][index]]).reverse())
+  })
+
+  it.each(["constructor", "__proto__", "default"])(
+    "keeps the largest values and the hovered service in the modern tooltip for series ID %j",
+    async id => {
+      const ids = [id, "search", "billing", "inventory", "shipping", "sales", "support"]
+      const names = [...serviceNames, "Support"]
+      const chart = await load(makeFunctionTimeChart(ids, [[1, 2, 3, 4, 5, 6, 7]], { names }), {
+        chartLibrary: "uplot",
+        designFlavour: "modern",
+      })
+      chart.updateAttribute("hoverX", [start * 1000, id])
+
+      renderWithChart(<Tooltip />, { chart })
+
+      expect(screen.getAllByTestId("modernTooltip-name").map(el => el.textContent)).toEqual([
+        "Support",
+        "Sales",
+        "Shipping",
+        "Inventory",
+        "Billing",
+        "Checkout",
+      ])
+    }
+  )
+
+  it.each([
+    ["ANOMALY_RATE", 1],
+    ["ANNOTATIONS", 2],
+  ])("separates the %s band from a service with the same ID", async (id, field) => {
+    const payload = makeFunctionTimeChart(
+      [id, "search"],
+      [
+        [20, 10],
+        [20, 10],
+      ],
+      {
+        names: ["Checkout", "Search"],
+      }
+    )
+    payload.view.chart_type = "line"
+    payload.result.data[0][2][field] = 1
+    const chart = await load(payload, {
+      chartLibrary: "uplot",
+      designFlavour: "modern",
+      staticValueRange: [0, 40],
+      showAnnotations: true,
+      showAnomalies: true,
+    })
+
+    await withMountedChart(chart, async ui => {
+      const plot = ui.getUPlot()
+      renderWithChart(<Tooltip />, { chart })
+      const hover = async top => {
+        await act(async () => {
+          plot.setCursor({ left: plot.valToPos(start, "x"), top }, true)
+          await new Promise(resolve => requestAnimationFrame(resolve))
+        })
+        return screen.getAllByTestId("modernTooltip-name").map(el => el.textContent)
+      }
+
+      expect(await hover(plot.valToPos(20, "y"))).toEqual(["Checkout", "Search"])
+      expect(await hover(field === 1 ? 2 : plot.over.clientHeight - 2)).toEqual([
+        "Search",
+        "Checkout",
+      ])
+      expect(await hover(plot.valToPos(20, "y"))).toEqual(["Checkout", "Search"])
+    })
   })
 
   it("keeps the statistics of each series in the modern legend", async () => {

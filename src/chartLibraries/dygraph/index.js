@@ -26,6 +26,7 @@ import { makeDivergingStackedDataHandler } from "./divergingStack"
 import makeDygraphWithoutLegend from "./makeDygraph"
 import { makeReusableLineDataHandler } from "./reusableLineDataHandler"
 import { toSeriesName } from "./seriesNames"
+import { getHoverRow } from "@/helpers/hoverRows"
 import isInXRange from "@/helpers/isInXRange"
 import { resolveXAxisTimeStyle } from "@/sdk/makeIntls"
 
@@ -67,7 +68,7 @@ export default (sdk, chart) => {
     element.classList.add(theme)
 
     const attributes = chart.getAttributes()
-    const { data, labels } = chart.getPayload()
+    const { data } = chart.getPayload()
 
     executeLatest = makeExecuteLatest()
 
@@ -77,7 +78,6 @@ export default (sdk, chart) => {
       // timingName: chart.getId(),
       legend: "never",
       showLabelsOnHighlight: false,
-      labels: isEmpty ? ["X"] : labels.map(toSeriesName),
 
       dateWindow: chart.getDateWindow(),
       clickCallback: executeLatest.add((...args) => chartUI.trigger("click", ...args)),
@@ -189,7 +189,7 @@ export default (sdk, chart) => {
 
       const clickRow = getClickRow(chart.getAttribute("clickX"))
       if (clickRow !== -1) drawCrosshairLine(instance, clickRow, "click")
-      if (row !== -1 && hasHoverCell()) drawHoverCell(instance, hoverX[0], hoverX[1])
+      if (row !== -1 && hasHoverCell()) drawHoverCell(instance, hoverX[0], getHoverRow(hoverX).row)
     }
 
     listeners = [
@@ -510,11 +510,14 @@ export default (sdk, chart) => {
     const { data, labels } = chart.getPayload()
     const dateWindow = chart.getDateWindow()
     const isEmpty = outOfLimits || data.length === 0
+    const dimensionCount = chart.getPayloadDimensionIds().length
     const heatmapIds = isHeatmap(chartType) ? chart.getVisibleHeatmapIds() : null
 
     return {
       file: isEmpty ? [[0]] : data,
-      labels: isEmpty ? ["X"] : labels.map(toSeriesName),
+      labels: isEmpty
+        ? ["X"]
+        : labels.map((label, column) => (column > dimensionCount ? label : toSeriesName(label))),
       dateWindow,
       valueRange: isHeatmap(chartType)
         ? staticValueRange

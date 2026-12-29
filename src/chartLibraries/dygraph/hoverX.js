@@ -1,4 +1,5 @@
 import getOffsets from "@/helpers/eventOffset"
+import { getHoverArgs, getHoverBand } from "@/helpers/hoverRows"
 import { areAnnotationsDisabled } from "@/chartLibraries/helpers/annotations"
 import { isHeatmap } from "@/helpers/heatmap"
 import { hasAnomalyAt, hasAnnotationAt } from "@/chartLibraries/helpers/rowMarks"
@@ -82,7 +83,18 @@ export default chartUI => {
     const dimensionIds = chartUI.chart.getPayloadDimensionIds()
 
     if (!dimensionIds?.length) return
-    return dimensionIds[seriesProps.column - 1] || seriesProps.name
+    return (
+      dimensionIds[seriesProps.column - 1] ?? getHoverBand(seriesProps.name) ?? seriesProps.name
+    )
+  }
+
+  const emitHover = (event, x, points) => {
+    const target = getDimension(event, points)
+    if (!target) return
+
+    const args = getHoverArgs(x, target)
+    chartUI.sdk.trigger("highlightHover", chartUI.chart, ...args)
+    chartUI.chart.trigger("highlightHover", ...args)
   }
 
   const highlight = (event, x, points) => {
@@ -95,12 +107,7 @@ export default chartUI => {
     lastX = offsets.offsetX
     lastY = offsets.offsetY
 
-    const dimensionId = getDimension(event, points)
-
-    if (!dimensionId) return
-
-    chartUI.sdk.trigger("highlightHover", chartUI.chart, x, dimensionId)
-    chartUI.chart.trigger("highlightHover", x, dimensionId)
+    emitHover(event, x, points)
   }
 
   const isNearAnnotation = event => {
@@ -138,7 +145,7 @@ export default chartUI => {
 
   const clickCell = (event, x, points) => {
     const dimensionId = getDimension(event, points)
-    if (chartUI.chart.getHeatmapYIndex(dimensionId) === -1) return
+    if (dimensionId?.band || chartUI.chart.getHeatmapYIndex(dimensionId) === -1) return
 
     chartUI.sdk.trigger("heatmapCellClick", chartUI.chart, x, dimensionId)
     chartUI.chart.trigger("heatmapCellClick", x, dimensionId)
@@ -161,7 +168,8 @@ export default chartUI => {
     lastX = offsets.offsetX
     lastY = offsets.offsetY
 
-    const dimensionId = getDimension(event, points)
+    const target = getDimension(event, points)
+    const dimensionId = target?.band ?? target
 
     annotate(event, x)
 
@@ -176,12 +184,7 @@ export default chartUI => {
     lastX = offsetX
     lastY = offsetY
 
-    const dimensionId = getDimension(event, lastPoints)
-
-    if (!dimensionId) return
-
-    chartUI.sdk.trigger("highlightHover", chartUI.chart, lastTimestamp, dimensionId)
-    chartUI.chart.trigger("highlightHover", lastTimestamp, dimensionId)
+    emitHover(event, lastTimestamp, lastPoints)
   }
 
   const mouseout = () => {

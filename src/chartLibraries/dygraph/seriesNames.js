@@ -1,7 +1,14 @@
-// dygraphs keys plain objects by series name, so names like "__proto__" break it
-const prefix = "\u0000"
+import { getHoverBand } from "@/helpers/hoverRows"
 
-export const toSeriesName = label => (label in Object.prototype ? `${prefix}${label}` : label)
+const prefix = "series:"
 
-export const toLabel = seriesName =>
-  seriesName.startsWith(prefix) ? seriesName.slice(prefix.length) : seriesName
+// Dygraphs indexes plain objects by name. Escape the prefix itself to keep the mapping reversible.
+export const toSeriesName = label =>
+  label in Object.prototype || getHoverBand(label) || label.startsWith(prefix)
+    ? `${prefix}${label}`
+    : label
+
+export const toLabel = seriesName => {
+  if (getHoverBand(seriesName)) return null
+  return seriesName.startsWith(prefix) ? seriesName.slice(prefix.length) : seriesName
+}

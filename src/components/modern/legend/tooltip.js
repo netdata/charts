@@ -1,6 +1,7 @@
 import React from "react"
 import styled from "styled-components"
 import getTooltipDimensionIds from "@/helpers/getTooltipDimensionIds"
+import { getHoverRow, getHoverSort } from "@/helpers/hoverRows"
 import { Box, getColor } from "@netdata/netdata-ui"
 import {
   useAttributeValue,
@@ -17,8 +18,6 @@ import { LineSwatch } from "@/components/modern/swatch"
 import { useLegendRows } from "./useLegendRows"
 
 export const maxTooltipRows = 6
-
-const sortByRow = { ANOMALY_RATE: "anomalyDesc", ANNOTATIONS: "annotationsDesc" }
 
 const idOf = item => (typeof item === "object" && item !== null ? item.id : item)
 
@@ -102,14 +101,14 @@ const Tooltip = () => {
   const shadow = useColor("themeShadow")
   const chart = useChart()
   const isHeatmap = useIsHeatmap()
-  const [, hoveredId] = useAttributeValue("hoverX") || []
+  const { row: hoveredId, rowFlavour } = getHoverRow(useAttributeValue("hoverX"))
   const hoverColor = useAttributeValue("heatmapHoverColor")
   const valueOnly = useAttributeValue("heatmapTooltipValueOnly")
   const { index, timestamp, getRow } = useLegendRows({ withRows: false })
 
   if (index === -1) return null
 
-  const ids = getTooltipDimensionIds(chart, index, sortByRow[hoveredId] || "valueDesc")
+  const ids = getTooltipDimensionIds(chart, index, getHoverSort(rowFlavour))
   const shown = (isHeatmap ? ids : pickShown(ids, hoveredId)).map(getRow)
   const more = ids.length - shown.length
   const valuesOnly = isHeatmap && valueOnly

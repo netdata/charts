@@ -12,6 +12,7 @@ import {
 } from "@/components/provider"
 import Value, { Value as ValuePart } from "@/components/line/dimensions/value"
 import getWindowRange from "@/helpers/getWindowRange"
+import { getHoverRow, getHoverSort } from "@/helpers/hoverRows"
 import { labels as annotationLabels } from "@/helpers/annotations"
 import Tooltip from "@/components/tooltip"
 import { radius } from "@/components/modern/tokens"
@@ -21,14 +22,8 @@ import { useInModernTile } from "@/components/modern/tile/context"
 import { DefaultTheme } from "@netdata/netdata-ui/dist/theme"
 
 const rowHeight = 24
-const emptyArray = [null, null]
 
-const rowSorting = {
-  ANOMALY_RATE: "anomalyDesc",
-  ANNOTATIONS: "annotationsDesc",
-}
-
-export const getSort = (row, dimensionsSort) => rowSorting[row] || dimensionsSort || "valueDesc"
+export { getHoverSort as getSort }
 
 const getMaxRows = height => {
   if (!height) return 20
@@ -171,7 +166,7 @@ const More = ({ count, direction }) =>
 
 const ModernBars = ({ height }) => {
   const chart = useChart()
-  const [x, row] = useAttributeValue("hoverX") || emptyArray
+  const { x, row, rowFlavour } = getHoverRow(useAttributeValue("hoverX"))
   const dimensionsSort = useAttributeValue("dimensionsSort")
   const cols = useAttributeValue("cols")
   const { data } = usePayload()
@@ -181,7 +176,8 @@ const ModernBars = ({ height }) => {
     const closestRow = chart.getClosestRow(x)
     const index = closestRow >= 0 ? closestRow : data.length - 1
 
-    let dimensionIds = chart.onHoverSortDimensions(index, getSort(row, dimensionsSort)) || []
+    let dimensionIds =
+      chart.onHoverSortDimensions(index, getHoverSort(rowFlavour, dimensionsSort)) || []
 
     if (chart.getAttribute("selectedDimensions").length > 0) {
       dimensionIds = dimensionIds.filter(id => chart.isDimensionVisible(id))
@@ -195,7 +191,7 @@ const ModernBars = ({ height }) => {
     })
 
     return [from, to, total, dimensionIds.slice(from, to)]
-  }, [chart, row, x, data, height, dimensionsSort])
+  }, [chart, row, rowFlavour, x, data, height, dimensionsSort])
 
   return (
     <Flex column gap={1} width="100%" padding={[1, inTile ? 0 : 2]} data-testid="modern-bars">
