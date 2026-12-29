@@ -46,8 +46,10 @@ const buildTree = (h, keys, id) => {
 }
 
 export const splitGroupKeys = (id, depth) => {
+  if (!depth) return [id]
+
   const keys = id.split(",")
-  if (!depth || keys.length <= depth) return keys
+  if (keys.length <= depth) return keys
 
   return [...keys.slice(0, depth - 1), keys.slice(depth - 1).join(",")]
 }
