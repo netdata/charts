@@ -17,7 +17,7 @@ const readValue = (chart, id) => {
 
 const measureContext = (chart, rows, context) => {
   const dimensions = Object.keys(rows[0]?.contextGroups?.[context] || {})
-  const columns = {}
+  const columns = Object.create(null)
 
   dimensions.forEach(dimension => {
     let columnMax = 0

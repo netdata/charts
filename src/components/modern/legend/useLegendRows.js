@@ -51,7 +51,7 @@ export const getWindowStats = chart => {
 
     acc[id] = isNumber(mean) && isNumber(max) ? { mean, max } : scanWindow(chart, id, data || [])
     return acc
-  }, {})
+  }, Object.create(null))
 }
 
 const hasFlags = flags => !!flags && typeof flags === "object" && Object.keys(flags).length > 0

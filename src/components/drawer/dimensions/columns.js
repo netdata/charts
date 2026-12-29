@@ -3,7 +3,7 @@ import Color, { ColorBar } from "@/components/line/dimensions/color"
 import Name from "@/components/line/dimensions/name"
 import { useAttributeValue, useVisibleDimensionId, convert } from "@/components/provider"
 import Label from "@/components/filterToolbox/label"
-import { rowFlavours } from "@/components/line/popover/dimensions"
+import { getHoverRow } from "@/helpers/hoverRows"
 import { ValueUnitHeader } from "@/components/line/dimensions/valueWithUnit"
 import {
   CachedValue,
@@ -30,14 +30,9 @@ const metricsByValue = {
   default: "values",
 }
 
-const emptyArray = []
-
-const LabelCell = ({
-  fallbackExpandKey,
-  row: { original: id, depth = 0, getCanExpand, getToggleExpandedHandler, getIsExpanded },
-}) => {
-  const [, row] = useAttributeValue("hoverX") || emptyArray
-  const rowFlavour = rowFlavours[row] || rowFlavours.default
+const LabelCell = ({ fallbackExpandKey, row }) => {
+  const { original: id, depth = 0, getCanExpand, getToggleExpandedHandler, getIsExpanded } = row
+  const { rowFlavour } = getHoverRow(useAttributeValue("hoverX"))
 
   const visible = useVisibleDimensionId(id)
 

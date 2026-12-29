@@ -1,5 +1,6 @@
 import { isVisibleDimension } from "@/chartLibraries/helpers/dimensionVisibility"
 import { hasAnomalyAt, hasAnnotationAt } from "@/chartLibraries/helpers/rowMarks"
+import { getHoverBand } from "@/helpers/hoverRows"
 import { getSeriesStackBounds, getStackBounds } from "./stacking"
 
 const anomalyBand = 15
@@ -101,13 +102,13 @@ export default chart => self => {
       top > self.over.clientHeight - annotationBand &&
       (!heatmap || hasAnnotationAt(chart, idx))
     )
-      return "ANNOTATIONS"
+      return getHoverBand("ANNOTATIONS")
     if (
       chart.getAttribute("showAnomalies") &&
       top < anomalyBand &&
       (!heatmap || hasAnomalyAt(chart, idx))
     )
-      return "ANOMALY_RATE"
+      return getHoverBand("ANOMALY_RATE")
   }
 
   if (heatmap) return getNearestHeatmapBucket(chart, self, top)

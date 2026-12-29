@@ -108,6 +108,11 @@ describe("heatmap utilities", () => {
       expect(result).toBe("line")
     })
 
+    it("keeps stackedBar for names that end like a bucket", () => {
+      const ids = ["WEB_01", "WEB_02"]
+      expect(heatmapOrChartType(ids, "stackedBar")).toBe("stackedBar")
+    })
+
     it("handles mixed matching and non-matching ids", () => {
       const ids = ["temp_10", "invalid"]
       const result = heatmapOrChartType(ids, "line")

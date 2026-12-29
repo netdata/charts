@@ -1,5 +1,6 @@
 import { makeGetColor, getMarkedHeatmapCell } from "@/helpers/heatmap"
 import makeHeatmapCell, { strokeCellInside } from "../heatmapCell"
+import { toLabel } from "../seriesNames"
 
 const markedLineWidth = 2
 
@@ -12,7 +13,7 @@ export default chartUI => plotter => {
   const g = plotter.dygraph
   const ctx = plotter.drawingContext
   const sets = plotter.allSeriesPoints
-  const series = g.layout_.setNames
+  const series = g.layout_.setNames.map(toLabel)
   if (!sets.length) return
 
   const getCell = makeHeatmapCell(g, sets[0], {
@@ -21,6 +22,7 @@ export default chartUI => plotter => {
   const getColor = makeGetColor(chartUI.chart)
 
   series.forEach((seriesName, j) => {
+    if (seriesName === null) return
     const index = chartUI.chart.getHeatmapYIndex(seriesName)
 
     if (index === -1) return

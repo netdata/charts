@@ -29,26 +29,25 @@ export default sdk => {
       .getApplicableNodes({ syncHover: true })
       .forEach(node => node.updateAttribute("hoverX", null))
   }
-  const publishHover = ({ chart, dimensionX, dimensionY }) => {
+  const publishHover = ({ chart, hover }) => {
     chart.getApplicableNodes({ syncHover: true }).forEach(node => {
-      const hover = node.getAttribute("hoverX")
-      if (hover?.[0] === dimensionX && hover?.[1] === dimensionY) return
+      const prev = node.getAttribute("hoverX")
+      if (prev?.[0] === hover[0] && prev?.[1] === hover[1] && prev?.[2] === hover[2]) return
 
-      node.updateAttribute("hoverX", [dimensionX, dimensionY])
+      node.updateAttribute("hoverX", hover)
     })
   }
-  const scheduleHover = (chart, dimensionX, dimensionY) => {
+  const scheduleHover = (chart, hover) => {
     const group = getGroup(chart)
     const pending = pendingByGroup.get(group)
 
     if (pending) {
       pending.chart = chart
-      pending.dimensionX = dimensionX
-      pending.dimensionY = dimensionY
+      pending.hover = hover
       return
     }
 
-    const next = { chart, dimensionX, dimensionY }
+    const next = { chart, hover }
     next.cancel = requestFrame(() => {
       pendingByGroup.delete(group)
       publishHover(next)
@@ -57,8 +56,8 @@ export default sdk => {
   }
 
   const unregister = sdk
-    .on("highlightHover", (chart, dimensionX, dimensionY) => {
-      scheduleHover(chart, dimensionX, dimensionY)
+    .on("highlightHover", (chart, x, id, kind) => {
+      scheduleHover(chart, kind === "dimension" ? [x, id, kind] : [x, id])
     })
     .on("highlightBlur", chart => {
       clearHover(chart)

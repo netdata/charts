@@ -1,4 +1,5 @@
 import DefaultHandler from "dygraphs/src/datahandler/default"
+import { toSeriesName } from "./seriesNames"
 
 const stackBaseKey = "netdataStackBase"
 const stackEndKey = "netdataStackEnd"
@@ -50,7 +51,7 @@ export const makeDivergingStackedDataHandler = chart => {
       const payloadLabels = chart.getPayload().labels || []
       const series = dimensionIds.map((dimensionId, index) => ({
         dimensionId,
-        name: payloadLabels[index + 1] ?? dimensionId,
+        name: toSeriesName(payloadLabels[index + 1] ?? dimensionId),
       }))
       const selectedDimensions = chart.getAttribute("selectedLegendDimensions")
       const visibleSeries = selectedDimensions?.length

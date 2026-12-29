@@ -55,8 +55,13 @@ export const getMarkedHeatmapCell = (chart, getXRange) => {
 
 const regex = /(.+)_(-?\d+?\.?(\d+)?|\+[Ii]nf)$/
 
-export const heatmapOrChartType = (ids, chartType) =>
-  Array.isArray(ids) && ids.length && ids.every(id => id.match(regex)) ? "heatmap" : chartType
+export const heatmapOrChartType = (ids, chartType) => {
+  if (chartType === "stackedBar") return chartType
+
+  return Array.isArray(ids) && ids.length && ids.every(id => id.match(regex))
+    ? "heatmap"
+    : chartType
+}
 
 export const heatmapDefaultPalette = [
   "rgb(62, 73, 137)",

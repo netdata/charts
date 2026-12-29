@@ -30,7 +30,7 @@ const nodeAddress = node => node?.labels?._net_default_iface_ip
 
 export default (chart, sdk) => {
   let prevDimensionIds = []
-  let dimensionsById = {}
+  let dimensionsById = Object.create(null)
   let sortedDimensionIds = []
   let visibleDimensionIds = []
   let visibleDimensionSet = new Set()
@@ -249,7 +249,7 @@ export default (chart, sdk) => {
       acc[id] = index
 
       return acc
-    }, {})
+    }, Object.create(null))
 
     if (!groupedByDimension) chart.setAttribute("heatmapType", null)
     else if (/latency/.test(chart.getAttribute("context")))
@@ -342,7 +342,7 @@ export default (chart, sdk) => {
     if (!isNaN(partIndex)) id = id.split(",")?.[partIndex] || id
 
     let color
-    if (keyedColors && id in keyedColors) {
+    if (keyedColors && Object.hasOwn(keyedColors, id)) {
       const value = keyedColors[id]
       color = typeof value === "number" ? dimensionColors[value] : value
     } else {
@@ -691,7 +691,7 @@ export default (chart, sdk) => {
     }
 
     if (typeof obj === "object" && obj !== null) {
-      const result = {}
+      const result = Object.create(null)
       Object.keys(obj).forEach(key => {
         result[key] = applyGroupByRecursively(obj[key], groupByRegex)
       })

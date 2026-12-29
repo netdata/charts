@@ -3,6 +3,7 @@ import styled from "styled-components"
 import { useChart, useAttributeValue, usePayload } from "@/components/provider"
 import { TextMicro, TextNano } from "@netdata/netdata-ui"
 import getWindowRange from "@/helpers/getWindowRange"
+import { getHoverRow, getHoverSort, rowFlavours } from "@/helpers/hoverRows"
 import Dimension from "./dimension"
 
 const Grid = styled.div`
@@ -20,39 +21,24 @@ const Grid = styled.div`
   align-items: center;
 `
 
-const emptyArray = [null, null]
-
 const getMaxDimensions = height => {
   const maxDimensions = Math.round((height - 70) / 18)
   return maxDimensions < 2 ? 2 : maxDimensions
 }
 
-export const rowFlavours = {
-  ANOMALY_RATE: "ANOMALY_RATE",
-  ANNOTATIONS: "ANNOTATIONS",
-  default: "VALUE",
-}
-
-const rowSorting = {
-  ANOMALY_RATE: "anomalyDesc",
-  ANNOTATIONS: "annotationsDesc",
-  default: "valueDesc",
-}
+export { rowFlavours }
 
 const Dimensions = ({ height }) => {
   const chart = useChart()
-  const [x, row] = useAttributeValue("hoverX") || emptyArray
+  const { x, row, rowFlavour } = getHoverRow(useAttributeValue("hoverX"))
   const { data } = usePayload()
 
   const [from, to, total, ids] = useMemo(() => {
     const closestRow = chart.getClosestRow(x)
     const index = closestRow >= 0 ? closestRow : data.length - 1
 
-    let dimensionIds =
-      chart.onHoverSortDimensions(
-        index,
-        rowSorting[row] || chart.getAttribute("dimensionsSort", rowSorting.default)
-      ) || []
+    const sort = getHoverSort(rowFlavour, chart.getAttribute("dimensionsSort"))
+    let dimensionIds = chart.onHoverSortDimensions(index, sort) || []
 
     if (chart.getAttribute("selectedDimensions").length > 0) {
       dimensionIds = dimensionIds.filter(id => chart.isDimensionVisible(id))
@@ -70,9 +56,7 @@ const Dimensions = ({ height }) => {
     const ids = dimensionIds.slice(from, to)
 
     return [from, to, total, ids]
-  }, [chart, row, x, data, height])
-
-  const rowFlavour = rowFlavours[row] || rowFlavours.default
+  }, [chart, row, rowFlavour, x, data, height])
 
   const cols = useAttributeValue("cols")
 

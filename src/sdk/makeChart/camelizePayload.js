@@ -39,7 +39,7 @@ const buildTree = (h, keys, id) => {
     return h
   }
 
-  if (!h[key]) h[key] = {}
+  if (!h[key]) h[key] = Object.create(null)
 
   h[key] = buildTree(h[key], subKeys, id)
   return h
@@ -56,7 +56,7 @@ export const splitGroupKeys = (id, depth) => {
 
 const transformResult = (result, groupedBy) => {
   const all = result.data
-  const byDimension = {}
+  const byDimension = Object.create(null)
   const statsByIndex = new Array(result.labels.length)
   const data = all.map(row =>
     transformDataRow(row, result.point, result.labels, statsByIndex, byDimension)
@@ -66,7 +66,7 @@ const transformResult = (result, groupedBy) => {
     if (i === 0) return h
 
     return buildTree(h, splitGroupKeys(id, groupedBy?.length), id)
-  }, {})
+  }, Object.create(null))
 
   return {
     labels: [...result.labels, "ANOMALY_RATE", "ANNOTATIONS"],
@@ -203,7 +203,7 @@ export default (payload, chart) => {
   })
 
   let dimensionIds = []
-  let dimensions = {}
+  let dimensions = Object.create(null)
   dimensionsArray.forEach(d => {
     dimensions[d.id] = d
     dimensionIds.push(d.id)

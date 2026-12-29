@@ -3,6 +3,7 @@ import styled from "styled-components"
 import { Flex, TextMicro, TextNano } from "@netdata/netdata-ui"
 import { useChart, useAttributeValue, useColor } from "@/components/provider"
 import getWindowRange from "@/helpers/getWindowRange"
+import { getHoverRow, getHoverSort, rowFlavours } from "@/helpers/hoverRows"
 import Header from "./header"
 import Dimension from "./dimension"
 import { getPopoverDimensionColumnWidth, getPopoverWidth, popoverGridColumns } from "./layout"
@@ -37,29 +38,17 @@ const GridHeader = styled.div`
   display: contents;
 `
 
-const emptyArray = [null, null]
-
 const getMaxDimensions = () => {
   const maxDimensions = Math.floor((window.innerHeight - 500) / 15) || 16
   return maxDimensions < 5 ? 5 : maxDimensions > 10 ? 10 : 10
 }
 
-export const rowFlavours = {
-  ANOMALY_RATE: "ANOMALY_RATE",
-  ANNOTATIONS: "ANNOTATIONS",
-  default: "VALUE",
-}
-
-const rowSorting = {
-  ANOMALY_RATE: "anomalyDesc",
-  ANNOTATIONS: "annotationsDesc",
-  default: "valueDesc",
-}
+export { rowFlavours }
 
 const Dimensions = () => {
   const shadow = useColor("themeShadow")
   const chart = useChart()
-  const [x, row] = useAttributeValue("hoverX") || emptyArray
+  const { x, row, rowFlavour } = getHoverRow(useAttributeValue("hoverX"))
   const isHeatmap = chart.getAttribute("chartType") === "heatmap"
   const hoverColor = useAttributeValue("heatmapHoverColor")
   const heatmapValueOnly = useAttributeValue("heatmapTooltipValueOnly")
@@ -68,7 +57,7 @@ const Dimensions = () => {
   const [from, to, total, ids] = useMemo(() => {
     const index = chart.getClosestRow(x)
 
-    const dimensionIds = getTooltipDimensionIds(chart, index, rowSorting[row] || rowSorting.default)
+    const dimensionIds = getTooltipDimensionIds(chart, index, getHoverSort(rowFlavour))
 
     const rowIndex = dimensionIds.findIndex(id => id === row)
 
@@ -83,9 +72,8 @@ const Dimensions = () => {
     const ids = dimensionIds.slice(from, to)
 
     return [from, to, total, ids]
-  }, [chart, isHeatmap, row, x])
+  }, [chart, isHeatmap, row, rowFlavour, x])
 
-  const rowFlavour = rowFlavours[row] || rowFlavours.default
   const infoColumn =
     rowFlavour === rowFlavours.ANNOTATIONS
       ? popoverGridColumns.annotationsInfo
